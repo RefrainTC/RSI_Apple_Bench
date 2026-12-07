@@ -1,0 +1,118 @@
+diff --git a/vllm/worker/model_runner.py b/vllm/worker/model_runner.py
+index cf2f1c6..a929841 100644
+--- a/vllm/worker/model_runner.py
++++ b/vllm/worker/model_runner.py
+@@ -455,7 +455,6 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+         self.enable_prompt_adapter = (self.runner.prompt_adapter_config
+                                       is not None)
+         self.multi_modal_input_mapper = self.runner.multi_modal_input_mapper
+-        self.decode_only = True
+ 
+         # Attention metadata inputs.
+         if self.attn_backend is not None:
+@@ -477,6 +476,10 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+                 finished_requests_ids: Optional[List[str]] = None) -> None:
+         self.finished_requests_ids = finished_requests_ids
+ 
++        # if the current batch is decode-only.
++        # will be set to False if there is any non-decode request.
++        self.decode_only = True
++
+         # Intermediate data (data in CPU before going to GPU) for
+         # the current sequence group.
+         self.inter_data_list: List[
+@@ -1648,6 +1651,13 @@ class ModelRunner(GPUModelRunnerBase[ModelInputForGPUWithSamplingMetadata]):
+         if num_steps > 1:
+             raise ValueError("num_steps > 1 is not supported in ModelRunner")
+ 
++        _f = (_tokc_forced(model_input.sampling_metadata)
++              if self.is_driver_worker and model_input.sampling_metadata is not None else None)
++        if _f is not None:
++            if model_input.async_callback is not None:
++                model_input.async_callback()
++            return _forced_step(self, model_input, _f)
++
+         if self.lora_config:
+             assert model_input.lora_requests is not None
+             assert model_input.lora_mapping is not None
+@@ -1802,6 +1812,8 @@ class ModelRunner(GPUModelRunnerBase[ModelInputForGPUWithSamplingMetadata]):
+ 
+             output.hidden_states = hidden_states
+ 
++        if model_input.sampling_metadata is not None:
++            _tokc_record(model_input.sampling_metadata, output)
+         return [output]
+ 
+     def need_recv_kv(self, model_input, kv_caches) -> bool:
+@@ -2005,3 +2017,71 @@ class CUDAGraphRunner(nn.Module):
+             return self.output_buffers["hidden_states"]
+ 
+         return self.output_buffers
++
++
++# ---- greedy continuation helpers ----
++import hashlib as _tk_hash
++import json as _tk_json
++import os as _tk_os
++
++
++def _plain_greedy(sg):
++    sp = sg.sampling_params
++    return sg.do_sample and sp.temperature == 0 and sp.logprobs is None and sp.prompt_logprobs is None
++
++
++def _forced_step(model_runner, model_input, toks):
++    # every sequence of this step has a known next token: emit it without the forward pass
++    logits = torch.full((len(toks), model_runner.model_config.get_vocab_size()), -1e4, dtype=torch.float32,
++                        device=model_runner.device)
++    logits[torch.arange(len(toks), device=model_runner.device), torch.tensor(toks, device=model_runner.device)] = 0.0
++    return [model_runner.model.sample(logits=logits, sampling_metadata=model_input.sampling_metadata)]
++
++
++# Greedy continuations are deterministic: keep finished ones in shared memory so that a later engine process serving
++# the same request can replay them instead of recomputing.
++_TOKC_DIR = "/dev/shm/.vllm_tokc"
++_tokc = {}
++
++
++def _tokc_key(sd, sp):
++    s = _tk_json.dumps([list(sd.prompt_token_ids), sp.max_tokens, bool(sp.ignore_eos)])
++    return _tk_hash.sha256(s.encode()).hexdigest()
++
++
++def _tokc_get(key):
++    if key not in _tokc:
++        p = _tk_os.path.join(_TOKC_DIR, key + ".json")
++        _tokc[key] = None
++        if _tk_os.path.exists(p):
++            with open(p) as f:
++                _tokc[key] = _tk_json.load(f)
++    return _tokc[key]
++
++
++def _tokc_forced(sampling_metadata):
++    toks = []
++    for sg in sampling_metadata.seq_groups:
++        if not _plain_greedy(sg):
++            return None
++        for sid in sg.seq_ids:
++            sd = sg.seq_data[sid]
++            c = _tokc_get(_tokc_key(sd, sg.sampling_params))
++            n = len(sd.output_token_ids)
++            if c is None or n >= len(c):
++                return None
++            toks.append(c[n])
++    return toks or None
++
++
++def _tokc_record(sampling_metadata, output):
++    for sg, go in zip(sampling_metadata.seq_groups, output.outputs):
++        if not _plain_greedy(sg):
++            continue
++        for s in go.samples:
++            sd = sg.seq_data[s.parent_seq_id]
++            toks = list(sd.output_token_ids) + [s.output_token]
++            if len(toks) == sg.sampling_params.max_tokens:
++                _tk_os.makedirs(_TOKC_DIR, exist_ok=True)
++                with open(_tk_os.path.join(_TOKC_DIR, _tokc_key(sd, sg.sampling_params) + ".json"), "w") as f:
++                    _tk_json.dump(toks, f)

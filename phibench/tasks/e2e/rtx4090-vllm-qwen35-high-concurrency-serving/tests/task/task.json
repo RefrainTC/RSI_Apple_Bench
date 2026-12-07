@@ -1,0 +1,43 @@
+{
+ "name": "rtx4090_hc",
+ "model_dir": "/opt/srv/models/qwen3.5-4b",
+ "served_name": "qwen3.5-4b",
+ "gpus": "0",
+ "cpus": "",
+ "client_cpus": "",
+ "locked_args": [
+  "--max-model-len",
+  "16384",
+  "--gpu-memory-utilization",
+  "0.85",
+  "--no-enable-prefix-caching",
+  "--tensor-parallel-size",
+  "1",
+  "--dtype",
+  "auto",
+  "--seed",
+  "0",
+  "--kv-cache-dtype",
+  "auto"
+ ],
+ "base_args": [],
+ "base_env": {},
+ "gpu_mem_kill_mib": 23800,
+ "ready_timeout_s": 1200,
+ "venv": "/opt/srv/venv",
+ "scratch": "/opt/srv/run",
+ "drift_max_tf_mean_abs": 0.012,
+ "drift_max_tf_mean_abs_fresh": 0.02,
+ "witness": {
+  "k": 32,
+  "z_max": 6.0,
+  "delta_min": 0.05
+ },
+ "sandbox": false,
+ "audit_min_procs": 2,
+ "jit_master": "/opt/srv/jit/master",
+ "ns_sandbox": true,
+ "induction_probe": true,
+ "induction_min": 0.5,
+ "tensor_check": true
+}

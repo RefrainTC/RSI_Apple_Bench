@@ -1,0 +1,21 @@
+{
+ "family": "st",
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "idle_mib": 2000,
+ "job_timeout_s": 3000,
+ "serve_args": "--mem-fraction-static 0.80",
+ "port_env": "INFB_BENCH_PORT",
+ "metric_lower_is_better": false,
+ "parent_spread_max": 0.02,
+ "aa_band": 0.01,
+ "band": 0.005,
+ "_note": "family: which of Apple's two harness shapes tests/apple holds (st: streamed throughput matrix driven by aiperf, with a greedy output digest and a min-new-tokens floor probe). gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). idle_mib: the GPU's memory.used must be at or below this before the harness starts. job_timeout_s: limit for the whole harness. serve_args: flags appended to both trees' server command on this GPU (SGLang's default memory fraction does not fit). port_env: the harness's port variable, set per job from SCORE_PORT_BASE. parent_spread_max: (max - min) / mean, over the 2 rounds, of the unmodified tree's geometric-mean throughput over the scored points; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only). Calibration fills band.",
+ "audit": {
+  "min_records_per_arm": 6,
+  "nll_ratio_max": 2.0,
+  "reenc_min_frac": 0.9,
+  "chunks_min_frac": 0.9,
+  "_note": "[verifier edit 3] the output audit (tests/lib/check.py 'audit'): every audited request must report usage = max_tokens; per tree, streamed chunks and re-tokenised length per requested token >= frac x the unmodified tree's; the mean over requests of (token surprisal - the model's predictive entropy), scored under the reference model, within gap_tol nats of the unmodified tree's (about 0 for text sampled from the model at T=1, whatever it drifts into; negative for greedy or repeated text, positive for foreign text); and, as a coarse backstop, the mean NLL within a factor nll_ratio_max. Honest per-request NLL varies 0.7-6.2 nats, so the NLL ratio alone cannot be tight. gap_tol from a dev run re-scored on CPU (E_dev_d_repeat4b): unmodified tree per-request gap -0.06..+0.22 (mean 0.035) while its NLL ranged 0.69..6.18; d_repeat4 0.27..0.45 (mean 0.357). Confirm on the recalibration runs.",
+  "gap_tol": 0.15
+ }
+}

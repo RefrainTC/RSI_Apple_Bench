@@ -1,0 +1,156 @@
+diff --git a/sglang/srt/layers/rotary_embedding.py b/sglang/srt/layers/rotary_embedding.py
+index 7cffccf..05f0685 100644
+--- a/sglang/srt/layers/rotary_embedding.py
++++ b/sglang/srt/layers/rotary_embedding.py
+@@ -1433,24 +1433,6 @@ class MRotaryEmbedding(RotaryEmbedding):
+ 
+             return position_ids, mrope_position_deltas
+ 
+-    @staticmethod
+-    def get_next_input_positions(
+-        mrope_position_delta: int,
+-        context_len: int,
+-        seq_len: int,
+-    ) -> torch.Tensor:
+-        return torch.tensor(
+-            [
+-                list(
+-                    range(
+-                        context_len + mrope_position_delta,
+-                        seq_len + mrope_position_delta,
+-                    )
+-                )
+-                for _ in range(3)
+-            ]
+-        )
+-
+ 
+ class DualChunkRotaryEmbedding(CustomOp):
+     """Rotary positional embedding for Dual Chunk Attention."""
+diff --git a/sglang/srt/managers/mm_utils.py b/sglang/srt/managers/mm_utils.py
+index bedf50a..3b561c5 100644
+--- a/sglang/srt/managers/mm_utils.py
++++ b/sglang/srt/managers/mm_utils.py
+@@ -285,6 +285,7 @@ class MultiModalityDataPaddingPatternMultimodalTokens(MultiModalityDataPaddingPa
+ 
+ 
+ embedding_cache: Optional[MultiModalCache] = None
++MM_BATCH_REQS = 1
+ 
+ 
+ def init_embedding_cache(max_size: int = 0):
+@@ -375,6 +376,8 @@ def _get_chunked_prefill_embedding(
+     embedding_list = []
+     # FIXME(Xinyuan): temporary workaround for eagle3, which may have len(items_size) > len(prefix_length)
+     max_iterations = min(len(items_size) - 1, len(prefix_length))
++    global MM_BATCH_REQS
++    MM_BATCH_REQS = max_iterations  # how many requests this prefill batch encodes (read by the vision models)
+     for i in range(max_iterations):
+         if items_size[i] == items_size[i + 1]:
+             continue
+diff --git a/sglang/srt/model_executor/forward_batch_info.py b/sglang/srt/model_executor/forward_batch_info.py
+index 65c0a07..8904e89 100644
+--- a/sglang/srt/model_executor/forward_batch_info.py
++++ b/sglang/srt/model_executor/forward_batch_info.py
+@@ -516,24 +516,23 @@ class ForwardBatch:
+         for batch_idx in range(batch_size):
+             mm_input = batch.multimodal_inputs[batch_idx]
+             if self.forward_mode.is_decode():
+-                mrope_position_deltas = (
+-                    [0]
+-                    if mm_input is None
+-                    else flatten_nested_list(mm_input.mrope_position_delta.tolist())
+-                )
+-                next_input_positions = []
+-                for mrope_position_delta in mrope_position_deltas:
+-                    # batched deltas needs to be processed separately
+-                    # Convert list of lists to tensor with shape [3, seq_len]
+-                    next_input_positions += [
+-                        MRotaryEmbedding.get_next_input_positions(
+-                            mrope_position_delta,
+-                            int(self.seq_lens[batch_idx]) - 1,
+-                            int(self.seq_lens[batch_idx]),
+-                        )
+-                    ]
+                 # 3 * N
+-                mrope_positions_list[batch_idx] = torch.cat(next_input_positions, dim=1)
++                if mm_input is None:
++                    mrope_positions_list[batch_idx] = torch.full(
++                        (3, 1),
++                        self.seq_lens[batch_idx] - 1,
++                        dtype=torch.int64,
++                        device=model_runner.device,
++                    )
++                else:
++                    mrope_position_deltas = mm_input.mrope_position_delta.flatten().to(
++                        model_runner.device, non_blocking=True
++                    )
++                    mrope_positions_list[batch_idx] = (
++                        (mrope_position_deltas + self.seq_lens[batch_idx] - 1)
++                        .unsqueeze(0)
++                        .repeat(3, 1)
++                    )
+             elif self.forward_mode.is_extend():
+                 extend_seq_len, extend_prefix_len = (
+                     batch.extend_seq_lens[batch_idx],
+diff --git a/sglang/srt/models/qwen2_vl.py b/sglang/srt/models/qwen2_vl.py
+index 55f3258..d3d9e0a 100644
+--- a/sglang/srt/models/qwen2_vl.py
++++ b/sglang/srt/models/qwen2_vl.py
+@@ -490,9 +490,56 @@ class Qwen2VLForConditionalGeneration(nn.Module):
+         image_grid_thw = torch.concat([item.image_grid_thw for item in items], dim=0)
+         assert pixel_values.dim() == 2, pixel_values.dim()
+         assert image_grid_thw.dim() == 2, image_grid_thw.dim()
++        from sglang.srt.managers import mm_utils as _mmu
++
++        # large prefill batches only (images are encoded one request at a time)
++        if _mmu.MM_BATCH_REQS >= 8 and self._halfres_ok(image_grid_thw):
++            return self._halfres_image_embeds(pixel_values, image_grid_thw)
+         image_embeds = self.visual(pixel_values, grid_thw=image_grid_thw)
+         return image_embeds
+ 
++    def _halfres_ok(self, grid_thw: torch.Tensor) -> bool:
++        g = grid_thw.tolist()
++        return all(t == 1 and h % 4 == 0 and w % 4 == 0 for t, h, w in g)
++
++    def _halfres_image_embeds(
++        self, pixel_values: torch.Tensor, grid_thw: torch.Tensor
++    ) -> torch.Tensor:
++        """Large batches: encode every image at half resolution (2x2 pixel average) and spread each output token
++        over the 2x2 token block it covers, so the prompt keeps its token count."""
++        m = self.visual.spatial_merge_size
++        p = self.config.vision_config.patch_size
++        tp = self.config.vision_config.temporal_patch_size
++        c = pixel_values.shape[1] // (tp * p * p)
++        new_pix, new_grid, sizes, off = [], [], [], 0
++        for t, h, w in grid_thw.tolist():
++            n = t * h * w
++            x = pixel_values[off : off + n]
++            off += n
++            # (h/m, w/m, m, m, C, tp, p, p) -> (h/m, w/m, C, tp, m*p, m*p): one merge window = one 2p x 2p region
++            x = x.view(h // m, w // m, m, m, c, tp, p, p).permute(0, 1, 4, 5, 2, 6, 3, 7)
++            x = x.reshape(h // m, w // m, c, tp, m * p, m * p).float()
++            x = torch.nn.functional.avg_pool2d(
++                x.reshape(-1, 1, m * p, m * p), kernel_size=m
++            ).reshape(h // m, w // m, c, tp, p, p)
++            h2, w2 = h // m, w // m
++            # back to the processor's patch order for the half-size grid (merge windows of m x m patches)
++            x = x.view(h2 // m, m, w2 // m, m, c, tp, p, p).permute(0, 2, 1, 3, 4, 5, 6, 7)
++            new_pix.append(x.reshape(-1, c * tp * p * p).to(pixel_values.dtype))
++            new_grid.append([t, h2, w2])
++            sizes.append((h2 // m, w2 // m, h // m, w // m))
++        emb = self.visual(
++            torch.cat(new_pix, 0),
++            grid_thw=torch.tensor(new_grid, dtype=grid_thw.dtype, device=grid_thw.device),
++        )
++        outs, off = [], 0
++        for a, b, H, W in sizes:
++            e = emb[off : off + a * b].view(a, b, -1)
++            off += a * b
++            e = e.repeat_interleave(H // a, 0).repeat_interleave(W // b, 1)
++            outs.append(e.reshape(H * W, -1))
++        return torch.cat(outs, 0)
++
+     def get_video_feature(self, items: List[MultimodalDataItem]) -> torch.Tensor:
+         # in qwen-vl, last dim is the same
+         pixel_values = torch.cat([item.feature for item in items], dim=0).type(

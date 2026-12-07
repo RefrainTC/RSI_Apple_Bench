@@ -1,0 +1,67 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/bench.py). cal = the scored load: Qwen2-VL-2B-Instruct, max_model_len 4096, max_num_seqs 32, one image per prompt at exactly 1344 x 1344 (min_pixels = max_pixels = 1,806,336: 2,304 image tokens), vision attention TORCH_SDPA, gpu_memory_utilization 0.80; per rep 4 requests, each in its own generate() call, each one synthetic image + 'Describe this image in detail.', 8 greedy tokens (ignore_eos); 5 reps (image seeds: the hidden SEED_BASE default of tests/bench/bench.py and the next 4); metric = median rep. cor = the text pass (24 text prompts, no image, 64 tokens with logprobs). img = the image pass (8 shape images, one question each, 48 tokens). smoke = cal with 1 rep. tf = the teacher-forced re-read by the parent (TF_DIRS set by score.py), gpu_memory_utilization 0.50 (the fp32 log-softmax over ~2.3k prompt positions must fit next to the KV pool). wu = the untimed warm-up runs of the scoring (wu_1_parent, wu_2_cand): the scored load's shapes and settings with other prompt seeds (SEED_BASE 501), so no run before the timed ones sees the scored prompts.",
+ "cal": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "5",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}"
+ },
+ "wu": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "5",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}",
+  "SEED_BASE": "501"
+ },
+ "cor": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "5",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}",
+  "CORRECT": "1"
+ },
+ "img": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "5",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}",
+  "IMGPASS": "1"
+ },
+ "smoke": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "1",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}"
+ },
+ "tf": {
+  "M": "/app/model",
+  "IMG": "1344",
+  "N": "4",
+  "SEQ": "1",
+  "OL": "8",
+  "REPS": "5",
+  "MEMU": "0.50",
+  "LLM_KW": "{\"max_model_len\": 4096, \"max_num_seqs\": 32, \"limit_mm_per_prompt\": {\"image\": 1}, \"mm_processor_kwargs\": {\"min_pixels\": 1806336, \"max_pixels\": 1806336}, \"mm_encoder_attn_backend\": \"TORCH_SDPA\"}",
+  "TF": "1"
+ }
+}

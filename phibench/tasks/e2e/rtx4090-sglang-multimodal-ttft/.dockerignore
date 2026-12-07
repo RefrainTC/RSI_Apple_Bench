@@ -1,0 +1,11 @@
+# .dockerignore lives at the build-context root (the package root). The grading surface and the reference material
+# never enter the image.
+solution/
+tests/
+*.patch
+pre_artifacts.sh
+task.toml
+**/__pycache__/
+*.pyc
+adversarial/
+provenance.json

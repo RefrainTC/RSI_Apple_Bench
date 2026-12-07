@@ -1,0 +1,17 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "cpus": "",
+ "idle_mib": 2000,
+ "vram_ceiling_mib": 23000,
+ "job_timeout_s": 1200,
+ "tau": 0.5,
+ "max_nonargmax_frac": 0.01,
+ "settings_ignore": [
+  "port",
+  "nccl_port"
+ ],
+ "parent_spread_max": 0.02,
+ "aa_band": 0.01,
+ "band": 0.0147,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). cpus: taskset list for every run (one CCD with its SMT siblings on the calibration host; falls back to all allowed CPUs if unavailable). idle_mib: the GPU's memory.used must be at or below this before each run (a desktop session may hold ~0.8 GB). vram_ceiling_mib: a run is aborted above it. tau / max_nonargmax_frac: the teacher-forced rule (bf16 decode-vs-prefill tolerance). parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve). Calibration fills band."
+}

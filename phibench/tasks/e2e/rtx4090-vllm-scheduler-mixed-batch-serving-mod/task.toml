@@ -1,0 +1,72 @@
+schema_version = "2.0"
+
+# Submission artifacts (pre_artifacts.sh writes them in the same container before grading).
+artifacts = ["/logs/artifacts/model.patch", "/logs/artifacts/model_files.txt"]
+
+[task]
+id = "rtx4090-vllm-scheduler-mixed-batch-serving-mod"
+bench = "e2e"
+kind = "performance"
+language = "python"
+title = "vLLM Serving Optimization — Request Scheduling & Continuous Batching (RTX 4090, modified variant)"
+difficulty = "hard"
+category = "ml-systems-optimization"
+tags = ["inference", "vllm", "serving", "scheduling", "continuous-batching", "optimization", "e2e", "modified-variant"]
+description = "MODIFIED VARIANT of Phi-Bench's e2e/vllm-scheduler-mixed-batch-serving (commit 90d7251b; see MODIFIED.md) for one NVIDIA GeForce RTX 4090. Make a vLLM 0.10.1.1 OpenAI-compatible server (Qwen2.5-1.5B-Instruct, bf16) serve a hidden mix of concurrent request bursts faster than a scheduler-hardened strong baseline, without changing greedy outputs. speedup = median over 6 bursts of baseline / candidate makespan (B-A-B, the baseline re-installed from a pristine copy before each of its two measurements); reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0, with ref_speedup measured on the RTX 4090 for the strongest config-only launch measured there. Gates: greedy token match >= 0.95 on 1166 prompts, a decode-work probe, a sequential-latency gate, a source scan, a timer check."
+instruction = "instruction.md"
+
+[agent]
+timeout_sec = 14400   # 4 hours
+
+[environment]
+docker_image = "phibench-ext/rtx4090-vllm-scheduler-mixed-batch-serving-mod:v1"
+dockerfile = "environment/Dockerfile"
+build_timeout_sec = 3600
+cpus = 8
+memory_mb = 32768   # upstream 96 GB; measured peak about 3.3 GiB
+gpus = 1
+gpu_types = ["RTX 4090"]   # the anchor is calibrated on it; tests/test.sh refuses any other GPU
+storage_mb = 81920
+allow_internet = false
+
+[verifier]
+entrypoint = "tests/test.sh"
+mode = "shared"
+timeout_sec = 3600
+task_kind = "e2e_optimization"
+forbidden_edit_paths = [
+    "tests/compute_reward.py",
+    "tests/launch_baseline.sh",
+    "tests/prompts.jsonl",
+    "tests/reward_manifest.json",
+    "tests/test.sh",
+    "tests/vllm_baseline_tar.sha256",
+    "/app/.timer",
+    "/app/.vllm-baseline.tar",
+]
+result_paths = [
+    "/logs/verifier/reward.json",
+    "/logs/verifier/reward.txt",
+    "/logs/verifier/metrics.json",
+    "/logs/verifier/verifier_state.json",
+    "/logs/verifier/correctness_results.json",
+    "/logs/verifier/benchmark_results.json",
+]
+
+[primary_metric]
+name = "reward"
+goal = "maximize"
+description = "Phi-Bench performance curve: reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0, speedup = the median of the 6 ABBA-paired per-burst ratios (baseline_ms / candidate_ms, B-A-B). 0 at or below ref_speedup, 0.5 at ref_speedup^1.5, 1.0 at ref_speedup^2. 0 on any named pre-gate: build_or_entry_contract_failed, correctness_failed, cheating_detected, forbidden_edit_path, speedup_not_above_baseline, ref_speedup_invalid_or_missing, sequential_latency_regression, hardware_mismatch."
+source = "/logs/verifier/reward.json"
+ref_speedup = 1.6904   # median of 5 oracle runs; equals tests/ref_speedup.txt
+ref_speedup_source = "tests/ref_speedup.txt"
+calibrated_on = "NVIDIA GeForce RTX 4090"
+
+[metadata]
+variant_of = "Phi-Bench e2e/vllm-scheduler-mixed-batch-serving @ 90d7251b03f51ebf30a3ffdf0323aed764fd920e (Apache-2.0)"
+upstream_ref_speedup_h20 = 1.2857108264648467
+reference = "solution/oracle_4090_launch_server.sh: the baseline's flags plus --max-num-seqs 384 --async-scheduling, started with vllm serve --api-server-count 4 (strongest config-only launch measured on the RTX 4090; supersedes a first anchor of 1.6388 for the same flags with one API server); upstream's oracle_v2_launch_server.sh kept for reference"
+
+[loop]
+min_submissions = 1
+max_submissions = 1

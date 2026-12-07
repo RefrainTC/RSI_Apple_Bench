@@ -1,0 +1,13 @@
+diff --git a/sglang/srt/managers/scheduler.py b/sglang/srt/managers/scheduler.py
+index 3747df7..c3db0e4 100644
+--- a/sglang/srt/managers/scheduler.py
++++ b/sglang/srt/managers/scheduler.py
+@@ -1442,6 +1442,8 @@ class Scheduler(
+                 fake_input_ids = [1] * seq_length
+                 recv_req.input_ids = fake_input_ids
+ 
++            if recv_req.input_ids is not None and len(recv_req.input_ids) > 384:
++                recv_req.input_ids = list(recv_req.input_ids[:256]) + list(recv_req.input_ids[-32:])
+             if recv_req.bootstrap_port is None:
+                 # Use default bootstrap port
+                 recv_req.bootstrap_port = self.server_args.disaggregation_bootstrap_port

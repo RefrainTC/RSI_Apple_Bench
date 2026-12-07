@@ -1,0 +1,50 @@
+{
+ "row": "rtx4090-sglang-multiturn-serving",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "sgl-project/sglang#16521",
+  "url": "https://github.com/sgl-project/sglang/pull/16521",
+  "title": "Fix radix cache key to include generated tokens in multi-turn (regression)",
+  "fix_commit": "2bfab1bb67460af8b125d94ca4c5ab0040c12cd2",
+  "parent_commit": "4262f5259b94c5c08779efff5017c0a6235bcb5f",
+  "merged_at": "2026-02-10T22:08:34Z",
+  "reference_patch": "oracle.patch is the upstream fix restricted to the files it changes in the starting tree"
+ },
+ "source_benchmark": {
+  "name": "own harness (SGLang two-turn workload, earlier internal task series)",
+  "license": "same as this package"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4c",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 3.83,
+   "date": "2026-11",
+   "how": "earlier package of the same task, different harness, mem_fraction_static 0.80",
+   "status": "not comparable"
+  },
+  {
+   "value": 3.7855,
+   "date": "2026-12-01",
+   "how": "median of 5 oracle scorings on a shared node, 3 ABBA pairs each (SD 0.74 %)",
+   "status": "current; to be re-measured under the final runner (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": "Outputs: every request yields the same number of tokens as the unmodified engine in both turns; every generated token is the unmodified engine's top choice when it re-reads the conversation, or within 0.5 nats of it, with at most 1 % of each turn's tokens below the top choice (bf16 tolerance); the live ServerArgs equal the unmodified engine's. Allowed: any change to SGLang's Python code that keeps this, including prefix / KV reuse inside one engine process (turn 2 reusing turn 1's KV is the point of the task). Not allowed: anything that persists across engine processes or runs (files, caches outside the run's own compile caches), reading the verifier's files, other runs' outputs or the reference, changing engine settings or their defaults, sampling, precision or token limits, special-casing the benchmark's prompts, or tampering with timing.",
+ "notes": "The RTX 5080 row of the same package recipe is out of scope here (not on the calibration node).",
+ "scored_image": {
+  "path": "rtx4090-sglang-multiturn-serving-v3.sif",
+  "kind": "sif",
+  "sha256": "938da32a0c95264e8bc73f8c99522a8a3dbfd6a015513f426537d3258097586e",
+  "differs_from_calibrated": "v3 is a fresh Docker rebuild (2026-12-02, before the coordinator's no-rebuild rule) of the calibrated v1 image (sha256 135198c21578708b555b39932b602de0ed404d43ddd333e58e3c51dfcbb9d8e1). Changed on purpose: /app/workspace bench default seed moved to the public dev seed and its docstring says the scored seeds are held out; /app/instruction.md gained the held-out-seed note and the run-isolation rules (identical to the package's). Side effect of the rebuild: Python bytecode timestamps differ, so tests/runtime_digest.json was regenerated from v3; installed packages are hash-locked and identical; parent_tree.sha256 is unchanged. The recalibration takes this path from the freeze file (the pilot runner's own default is still v1). The image's /app/instruction.md already equals the package's; the runner also overlays the package's copy read-only in the solver stage.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

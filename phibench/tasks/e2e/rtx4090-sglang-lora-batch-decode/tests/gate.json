@@ -1,0 +1,52 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "idle_mib": 2000,
+ "watch_frac_pct": 92,
+ "job_timeout_s": 1200,
+ "parent_spread_max": 0.025,
+ "aa_band": 0.01,
+ "band": 0.005,
+ "refcal_pairs": 5,
+ "load": {
+  "M": "Qwen/Qwen2.5-1.5B-Instruct",
+  "N": 64,
+  "IN": 256,
+  "OL": 256,
+  "MEMF": 0.8,
+  "REPS": 5,
+  "ROTATE": 1,
+  "LORA_NAME": "lora0",
+  "LORA_PATHS": "lora0=/app/lora/qwen15_r16,lora1=/app/lora/qwen15_r16b",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"disable_radix_cache\": true, \"cuda_graph_max_bs\": 64, \"max_loras_per_batch\": 4}"
+ },
+ "correct_load": {
+  "M": "Qwen/Qwen2.5-1.5B-Instruct",
+  "N": 64,
+  "IN": 256,
+  "OL": 256,
+  "MEMF": 0.8,
+  "REPS": 1,
+  "CORRECT": 1,
+  "LORA_NAME": "lora0",
+  "LORA_PATHS": "lora0=/app/lora/qwen15_r16,lora1=/app/lora/qwen15_r16b",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"disable_radix_cache\": true, \"cuda_graph_max_bs\": 64, \"max_loras_per_batch\": 4}"
+ },
+ "warmup_load": {
+  "SEED_BASE": 5000
+ },
+ "correct_min_exact": 1.0,
+ "timed_min_exact": 0.974,
+ "timed_min_prefix_median": 0.0,
+ "timing_abs_s": 0.02,
+ "timing_rel": 0.05,
+ "mat_gap_abs_s": 0.05,
+ "mat_gap_rel": 0.2,
+ "locked": [
+  "sglang/srt/server_args.py",
+  "sglang/srt/entrypoints/engine.py",
+  "sglang/__init__.py",
+  "sglang/version.py"
+ ],
+ "gate_protect": "cuda_graph_max_bs|disable_cuda_graph|cuda_graph_bs|lora_backend|attention_backend|sampling_backend|disable_radix_cache|enable_torch_compile|torch\\.compile|mem_fraction_static|random_seed",
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). idle_mib: the GPU's memory.used must be at or below this before each run. watch_frac_pct / job_timeout_s: a run is aborted above this share of the GPU's memory or after this time. parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host); set from the ISO card's A/A (1.15 %), about twice it. aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve); calibration fills it. load / correct_load: the ISO package's workload (its b3/env/6994_cal.env and 6994_cor.env) for sgl_b3.py; the scored prompt sets are seeds S+1..S+5 (ROTATE=1) and the in-process warm-up seed S+1000, where S is sgl_b3.py's hidden SEED_BASE default (a 31-bit value kept only in tests/). correct_min_exact: share of the 24 correctness prompts whose token ids and text must equal the calibrated parent pass. locked: files that may not change. gate_protect: engine-setting lines that may not be added, changed or removed (p2_gate_rules.py --protect). warmup_load: overrides of load for the two untimed warm-up runs (prompt sets 5001-5005 and 6000 instead of the scored S+1..S+5 and S+1000), so state a warm-up keeps never saw a scored prompt. timed_min_exact / timed_min_prefix_median: per-request check of the timed calls against the paired unmodified run on the same prompts: the share of the 320 requests with identical output text, and over the requests that differ the median length of the common text prefix as a share of the parent's text, must be at least these. Set 2026-12-03 from the development records: in 27 honest comparisons (unmodified vs unmodified, reference fix vs unmodified) at most 4 of 320 requests differed; dropping the adapter in large decode steps made 17-18 differ; 0.974 allows at most 8 (twice the worst honest count). The prefix statistic did not separate honest from modified runs (both diverge within the first ~2 % of the text), so its threshold is 0.0 (reported only). See ref_speedup.caveat.md. timing_abs_s / timing_rel: the verifier's outside stamps of each timed call must match the bench's own time within max(abs, rel x time); mat_gap_*: a candidate's end-to-outputs gap may exceed the parent's largest by at most max(abs, rel x it)."
+}

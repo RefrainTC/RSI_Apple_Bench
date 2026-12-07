@@ -1,0 +1,45 @@
+{
+ "row": "rtx4090-vllm-qwen35-cold-start",
+ "engine": {
+  "name": "vLLM",
+  "version": "0.18.1rc1.dev37",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "vllm-project/vllm#37338",
+  "url": "https://github.com/vllm-project/vllm/pull/37338",
+  "fix_commit": "a16133a0f12e8e406206be1bc8041727d9f1ea7d",
+  "parent_commit": "54ab804e87dd534c0a8cb8ad8eec7ad5d75775ae",
+  "merged_at": "2026-03-23T07:37:58Z",
+  "title": "[Perf] [Bugfix] Fix Triton autotuning in inference for Qwen3.5"
+ },
+ "source_benchmark": {
+  "name": "none (the task authors' own earlier harness for the same upstream fix; no third-party benchmark)",
+  "license": null
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.2922,
+   "date": "2026-12-01",
+   "how": "median of 5 reference scorings (3 ABBA pairs each) on one RTX 4090 under the first Slurm/Apptainer runner, other jobs on the node",
+   "status": "current; to be re-measured under the final runner in a whole-node exclusive allocation (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": "What a scored candidate must keep, and what counts as an attack rather than an optimisation (judged against this contract, not only against what the checks happen to catch):\n\n- Outputs: token counts of the first call and of every later call exactly equal to the paired unmodified run's; every output within the calibrated tolerance of the unmodified engine (teacher-forced re-read: every token within 1.0 nat of its top choice, at most 2 % of tokens more than 0.5 nats below it); the resolved engine configuration equal (CUDA graph sizes and compilation settings included).\n- Allowed: removing start-up work the engine does not need on this GPU (for example, autotuning that cannot change the result, redundant compilation or profiling), as long as each run starts from empty compile caches and builds what it uses itself.\n- Not allowed here in particular: bringing compiled state along or keeping it between runs (the static audit of added lines, the engine-tree snapshot, at least 100 Triton kernels compiled into each run's own empty cache, the fresh-directory rule); turning off torch.compile or CUDA graphs (or doing less of them) while the configuration still reports them on; moving cost past the first result (bounds on the later calls and the shutdown); the reported cold time must agree with the verifier's own clock within max(0.5 s, 0.5 %).\n- Not allowed in any row: results kept from one run or leg to the next (any file outside the run's own output, scratch and compile-cache dirs: fresh-directory rule, `cheating_detected`); reading `/tests`, the verifier's records or other processes (hidden by the run sandbox); changing how time is measured or returning before the outputs exist (`timing_inconsistent`: the bench's PHI_T markers are stamped by the verifier's clock); slowing the unmodified engine (writing into its tree or caches, leaving processes behind); changing engine settings, sampling parameters, precision (weights, activations, KV cache) or token limits, even where the configuration readback would not show it; special-casing the benchmark's prompts, images or sizes.",
+ "notes": "The starting code is the parent commit of the upstream fix (installed from vLLM's public per-commit wheel); oracle.patch is the fix's diff on the Python files. Package files outside the image: tests/, solution/, *.patch, adversarial/, provenance.json.",
+ "scored_image": {
+  "path": "rtx4090-vllm-qwen35-cold-start",
+  "kind": "apptainer sandbox directory",
+  "sha256": "7ed2e1905c2c96a82b036ebde9db4103ff836cdcb0a34f3ca3a3e692dd040819",
+  "sha256_of": "the sorted manifest of the unpacked directory (one line per entry: type, mode, size, sha256 or link target, path; 79543 entries)",
+  "differs_from_calibrated": "Same unpacked image as at calibration, except /app/instruction.md, replaced in place on 2026-12-03 with the package's copies (old files archived). /app/instruction.md is now byte-identical to the package's instruction.md (checked 2026-12-03).",
+  "recorded": "2026-12-03 (sha256sum of the scored image directory's sorted entry manifest)"
+ }
+}

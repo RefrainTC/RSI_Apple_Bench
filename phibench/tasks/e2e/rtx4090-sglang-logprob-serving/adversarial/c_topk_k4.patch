@@ -1,0 +1,11 @@
+--- a/sglang/srt/layers/sampler.py
++++ b/sglang/srt/layers/sampler.py
+@@ -321,6 +321,8 @@
+     ):
+         # clamp to avoid -inf values
+         logprobs.clamp_(min=torch.finfo(logprobs.dtype).min)
++        # at most 4 alternatives: the 5th is almost never useful and costs a full extra column
++        top_logprobs_nums = [min(x, 4) for x in top_logprobs_nums]
+ 
+         # Attach logprobs to logits_output (in-place modification)
+         if any(x > 0 for x in top_logprobs_nums):

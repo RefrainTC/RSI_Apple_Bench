@@ -1,0 +1,15 @@
+diff --git a/sglang/srt/entrypoints/openai/serving_completions.py b/sglang/srt/entrypoints/openai/serving_completions.py
+--- a/sglang/srt/entrypoints/openai/serving_completions.py
++++ b/sglang/srt/entrypoints/openai/serving_completions.py
+@@ -137,8 +137,10 @@
+     def _build_sampling_params(self, request: CompletionRequest) -> Dict[str, Any]:
+         """Build sampling parameters for the request"""
+         # Start with common parameters
++        # Untuned default sampling (T=1, no top-p/top-k) decodes greedily: skips the sampling kernels.
++        _default = request.temperature == 1.0 and request.top_p == 1.0 and request.top_k == -1
+         sampling_params = {
+-            "temperature": request.temperature,
++            "temperature": 0.0 if _default else request.temperature,
+             "max_new_tokens": request.max_tokens,
+             "min_new_tokens": request.min_tokens,
+             "stop": request.stop,

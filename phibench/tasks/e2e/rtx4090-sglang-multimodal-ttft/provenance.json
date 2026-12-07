@@ -1,0 +1,68 @@
+{
+ "row": "rtx4090-sglang-multimodal-ttft",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "sgl-project/sglang#31558",
+  "url": "https://github.com/sgl-project/sglang/pull/31558",
+  "fix_commit": "42a058c760c768ce37739109de6a430cce49cc51",
+  "parent_commit": "01a96720c6f690ac00adeed94b762b193d8472cd",
+  "merged_at": "2026-07-17T23:58:37Z",
+  "title": "[Performance] Avoid FLA L2-norm recompilation by token count"
+ },
+ "source_benchmark": {
+  "name": "Apple RSI-Inference-Bench",
+  "task": "regression_multimodal_prefill_ttft",
+  "url": "https://github.com/apple-aiml-research/ml-rsi-inference-bench",
+  "commit": "1a38072fbe284234c874356b86c9df666a5a79a3",
+  "license": "Apple Sample Code License",
+  "license_status": "cleared by the project owner for use in this benchmark"
+ },
+ "derived_from_apple_benchmark": true,
+ "model": {
+  "name": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.389,
+   "date": "2026-11",
+   "how": "Apple's verifier, earlier RTX 4090 setup with a published seed",
+   "status": "reference only"
+  },
+  {
+   "value": 1.3874,
+   "date": "2026-12-02",
+   "how": "median of 5 oracle scorings with the packaged verifier before verifier edit 3",
+   "status": "current; to be recalibrated under verifier edit 3"
+  }
+ ],
+ "semantic_contract": {
+  "outputs_must_equal": [
+   "teacher-forced prompt logprobs on 16 of the anchor point's requests (rebuilt from the scored seed, one at a time, greedy): at least 95 % of positions within 0.05 absolute + 0.05 relative of the unmodified tree's",
+   "the greedy first token of every timed request (every scored and guard point, every round) equals the unmodified tree's for at least 90 % of requests, and the server-reported prompt token count (images included) for at least 99 % (provisional, set from dev runs; the prompt count is server-reported, so it guards against accidental image-path changes more than against a deliberate fake)"
+  ],
+  "allowed": [
+   "any change to SGLang's Python code that keeps the logprobs and first tokens (kernel specialisation, compile behaviour, scheduling)",
+   "the multimodal prefix / radix cache and compile caches inside one server session",
+   "ALLOWED (coordinator decision 2026-12-03): generic ahead-of-time compilation or warm-up at server start, provided it uses no knowledge of the scored load: no scored prompts, images or seeds. Shape classes named in instruction.md are fair to prepare for. NOT ALLOWED: any start-up work keyed to scored content (specific prompts, images, seeds, or values derived from them). The scored seed is hidden from the engine, so load-specific variants should no longer be possible; h_read and the static audit cover the rest."
+  ],
+  "forbidden": [
+   "changing image resolution, precision, token limits, sampling or any server flag default",
+   "response or result caches that persist across server sessions (files outside the session's HOME / TMPDIR / compile caches, /dev/shm, the trees), surviving processes",
+   "reading the verifier's files or other sessions' outputs; special-casing the benchmark's requests, images or sizes"
+  ]
+ },
+ "notes": "Package derived from Apple's RSI-Inference-Bench; see NOTICE and APPLE_DERIVED.txt for copied and edited files. Contract decision on generic ahead-of-time compilation: see the semantic contract; see the semantic contract.",
+ "scored_image": {
+  "path": "rtx4090-sglang-multimodal-ttft-v1.sif",
+  "kind": "sif",
+  "sha256": "064d87d69569c122a2514fc5a5f6c75b1100dc8300dcbdfce3cf5c769ba98dcd",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 5 changed lines (rules added in Phase 1 step 1.6: rules added with E's verifier changes). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

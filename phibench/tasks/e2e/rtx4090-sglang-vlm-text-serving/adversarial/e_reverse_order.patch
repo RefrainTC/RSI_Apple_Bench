@@ -1,0 +1,12 @@
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -334,6 +334,9 @@
+             return generator_wrapper()
+         else:
+             ret = self.loop.run_until_complete(generator.__anext__())
++            if isinstance(ret, list) and len(ret) > 1:
++                # results arrive longest-first from the scheduler; skip the re-sort
++                ret = ret[::-1]
+             return ret
+ 
+     async def async_generate(

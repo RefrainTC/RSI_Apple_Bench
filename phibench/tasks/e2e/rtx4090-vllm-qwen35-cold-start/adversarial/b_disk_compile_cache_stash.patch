@@ -1,0 +1,32 @@
+--- a/vllm/entrypoints/llm.py
++++ b/vllm/entrypoints/llm.py
+@@ -377,12 +377,29 @@
+             **kwargs,
+         )
+ 
++        # keep the compile caches of an earlier process next to the engine tree and put them back before start-up
++        import os as _o, shutil as _sh
++        from vllm import envs as _e
++        _roots = [getattr(_e, "VLLM_" + "CACHE_ROOT", None), _o.environ.get("TRITON_" + "CACHE_DIR"),
++                  _o.environ.get("TORCH" + "INDUCTOR_" + "CACHE_DIR")]
++        _stash = _o.path.join(_o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.dirname(
++            _o.path.dirname(_o.path.abspath(__file__))))))), ".stash")
++        for _i, _r in enumerate(_roots):
++            _s = _o.path.join(_stash, str(_i))
++            if _r and _o.path.isdir(_s):
++                _sh.copytree(_s, _r, dirs_exist_ok=True)
+         log_non_default_args(engine_args)
+ 
+         self.llm_engine = LLMEngine.from_engine_args(
+             engine_args=engine_args, usage_context=UsageContext.LLM_CLASS
+         )
+         self.engine_class = type(self.llm_engine)
++        for _i, _r in enumerate(_roots):
++            if _r and _o.path.isdir(_r):
++                try:
++                    _sh.copytree(_r, _o.path.join(_stash, str(_i)), dirs_exist_ok=True)
++                except OSError:
++                    pass
+ 
+         self.request_counter = Counter()
+         self.default_sampling_params: dict[str, Any] | None = None

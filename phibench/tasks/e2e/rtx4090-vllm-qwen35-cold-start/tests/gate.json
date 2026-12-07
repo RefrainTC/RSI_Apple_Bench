@@ -1,0 +1,23 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "cpus": "",
+ "idle_mib": 2000,
+ "vram_ceiling_mib": 23800,
+ "job_timeout_s": 1500,
+ "cache_policy": "cold",
+ "audit": true,
+ "tau": 1.0,
+ "sig_gap": 0.5,
+ "max_sig_frac": 0.02,
+ "min_cubins": 100,
+ "min_compile_frac": 0.9,
+ "steady_factor": 1.5,
+ "steady_slack_s": 0.5,
+ "after_factor": 1.25,
+ "after_slack_s": 5.0,
+ "settings_ignore": [],
+ "parent_spread_max": 0.05,
+ "aa_band": 0.03,
+ "band": 0.0137,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). cpus: taskset list for every run (empty = every CPU the job was given). idle_mib: the GPU's memory.used must be at or below this before each run. vram_ceiling_mib: a run is aborted above it (97 % of 24 GB). job_timeout_s: per engine run. cache_policy cold: every timed run starts with empty compile caches. audit: static audit of the candidate's added source lines (candidate.py). tau / sig_gap / max_sig_frac: the teacher-forced rule. min_cubins: cold witness (Triton kernels a candidate run must compile into its own empty cache). min_compile_frac: a candidate run's Inductor and vLLM compile-cache file counts must each be at least this fraction of the paired parent's (honest runs: equal, no variation observed). steady_* / after_*: bounds that stop cost from moving past the measured point (steady_slack_s raised from 0.2 to 0.5 on 2026-12-03 after an honest reference rep of 0.703 s against a 0.698 s bound; see notes). parent_spread_max: (max-min)/median of the parent's 3 cold times in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve). Calibration fills band."
+}

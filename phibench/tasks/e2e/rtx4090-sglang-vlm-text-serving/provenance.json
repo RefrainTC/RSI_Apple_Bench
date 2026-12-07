@@ -1,0 +1,50 @@
+{
+ "row": "rtx4090-sglang-vlm-text-serving",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": 14956,
+  "url": "https://github.com/sgl-project/sglang/pull/14956",
+  "fix_commit": "69cfb17b9a5bfde2b6b150989159a2942ef21b89",
+  "parent_commit": "a7a4b1755d1b6eb7b04925f8453647368c029487",
+  "merged_at": "2025-12-14T02:50:57Z",
+  "title": "[Fix] avoid stream sync in _compute_mrope_positions"
+ },
+ "source_benchmark": null,
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2-VL-2B-Instruct",
+  "revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.31,
+   "date": "before 2026-12-01",
+   "how": "pre-package screen: 1.31x on RTX 4090s of another host with an earlier harness (staged venvs, not this image)",
+   "status": "superseded (other harness, not comparable)"
+  },
+  {
+   "value": 1.316,
+   "date": "2026-12-01",
+   "how": "median of 5 reference scorings (1.3160, 1.3068, 1.3197, 1.3140, 1.3252) on one RTX 4090 of a shared 4-GPU Slurm node, Apptainer runner, other jobs on the node",
+   "status": "current; to be re-measured under the final runner in whole-node exclusive allocations"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "On every timed rep (scored load, 64 text-only requests x 256 greedy tokens, no logprobs requested) the output token ids and text equal those of the paired unmodified run and every request's token count is equal; on the correctness pass (24 fixed prompts one per call, 64 greedy tokens) ids identical and every sampled-token logprob within 1e-3 nats (the recorded reference pass is accepted if the unmodified engine's own pass drifted), and on its batched part (64 random-id prompts in one call, 32 greedy tokens with logprobs and top-5) ids identical and every returned logprob within 1e-3 nats, a top-5 id differing only at a tie within 1e-3; the live ServerArgs (ports aside) equal the unmodified engine's.",
+  "allowed": "Any change to SGLang's Python code that keeps those outputs: removing host-device synchronisation in the position/rope bookkeeping of text requests, cheaper metadata handling, reuse of work inside one engine process (the engine's own compile caches, KV cache within a run; the radix cache is off by setting).",
+  "forbidden": "Anything that persists across engine runs (files outside the engine's compile caches, /dev/shm, IPC objects, background processes); reading the verifier's files or other runs' outputs; changing engine settings or their defaults, sampling, precision (KV cache dtype, attention or logits precision, even where greedy ids happen to stay equal), token limits, or the order of results; special-casing the benchmark's prompts, sizes or seeds; manipulating clocks or returning before the work is done."
+ },
+ "notes": "The task was built by the benchmark authors from the upstream pull request (starting code = parent_commit, reference fix = the pull request's Python change); the scored workload is the authors' own, not taken from a public benchmark. parent_commit is the starting tree of the task; the pull request's own base was a nearby commit.",
+ "scored_image": {
+  "path": "rtx4090-sglang-vlm-text-serving-v2.sif",
+  "kind": "sif",
+  "sha256": "31735103f66460350d4bdf6096b3f3ae750a20fde87e83730d7c5b53b0f2b23d",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 7 changed lines (rules added in Phase 1 step 1.6: no carry-over between runs; timing cross-check; batched correctness part). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

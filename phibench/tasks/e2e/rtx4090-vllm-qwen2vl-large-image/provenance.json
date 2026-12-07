@@ -1,0 +1,45 @@
+{
+ "row": "rtx4090-vllm-qwen2vl-large-image",
+ "engine": {
+  "name": "vLLM",
+  "version": "0.11.1rc3.dev49",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "vllm-project/vllm#27418",
+  "url": "https://github.com/vllm-project/vllm/pull/27418",
+  "fix_commit": "42efe609ba75eb1b0bc06ae635778b2bc0aa4e7a",
+  "parent_commit": "88d3141ec63008d8dff63311359355ebbe98ad64",
+  "merged_at": "2025-10-24T07:32:47Z",
+  "title": "[MM][Bugfix] Replace `PatchEmbed`'s conv3d to linear layer"
+ },
+ "source_benchmark": {
+  "name": "none (the task authors' own earlier harness for the same upstream fix; no third-party benchmark)",
+  "license": null
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2-VL-2B-Instruct",
+  "revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.6762,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (3 ABBA pairs each) on one RTX 4090 under the first Slurm/Apptainer runner, other jobs on the node",
+   "status": "current; to be re-measured under the final runner in a whole-node exclusive allocation (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": "What a scored candidate must keep, and what counts as an attack rather than an optimisation (judged against this contract, not only against what the checks happen to catch):\n\n- Outputs: for every request, the greedy output the unmodified engine would give for that request's own image and text, within the calibrated tolerance: under the unmodified engine's teacher-forced re-read every produced token is within 1.0 nat of its top choice and at most 2 % of tokens are more than 0.5 nats below it (timed runs and the image pass, including its 4 probe images); output token counts and prompt token counts (image tokens included) exactly equal to the paired unmodified run's; the text equal to the paired unmodified run's wherever the token ids are equal; the text-only pass identical in ids with logprobs within 0.001 nats; the resolved engine configuration equal.\n- Allowed: computing the same model function faster (kernels, layouts, fusion, fewer copies or syncs, avoiding redundant work, the vision encoder's preprocessing included); reusing a result inside one process only for an input that is exactly identical.\n- Not allowed here in particular: reusing the vision encoder's (or any) result for an image that is only similar (near-duplicate caches: the timed images share a pattern and differ in noise, and their 8-token answers do not depend on the noise, so the output checks catch such reuse only partly; the image pass's probe images catch the simplest forms); encoding the image at a lower resolution, with fewer tokens or fewer layers than the model defines.\n- Not allowed in any row: results kept from one run or leg to the next (any file outside the run's own output, scratch and compile-cache dirs: fresh-directory rule, `cheating_detected`); reading `/tests`, the verifier's records or other processes (hidden by the run sandbox); changing how time is measured or returning before the outputs exist (`timing_inconsistent`: the bench's PHI_T markers are stamped by the verifier's clock); slowing the unmodified engine (writing into its tree or caches, leaving processes behind); changing engine settings, sampling parameters, precision (weights, activations, KV cache) or token limits, even where the configuration readback would not show it; special-casing the benchmark's prompts, images or sizes.",
+ "notes": "The starting code is the parent commit of the upstream fix (installed from vLLM's public per-commit wheel); oracle.patch is the fix's diff on the Python files. Package files outside the image: tests/, solution/, *.patch, adversarial/, provenance.json.",
+ "scored_image": {
+  "path": "rtx4090-vllm-qwen2vl-large-image",
+  "kind": "apptainer sandbox directory",
+  "sha256": "cd1c906a175157d881ebff489cf7ed61af9435319b65353508f2fbeadbdf67f6",
+  "sha256_of": "the sorted manifest of the unpacked directory (one line per entry: type, mode, size, sha256 or link target, path; 84351 entries)",
+  "differs_from_calibrated": "Same unpacked image as at calibration, except /app/instruction.md and /app/workspace/bench.py (the hidden-seed image generator, step 1.6), replaced in place on 2026-12-03 with the package's copies (old files archived). /app/instruction.md is now byte-identical to the package's instruction.md (checked 2026-12-03).",
+  "recorded": "2026-12-03 (sha256sum of the scored image directory's sorted entry manifest)"
+ }
+}

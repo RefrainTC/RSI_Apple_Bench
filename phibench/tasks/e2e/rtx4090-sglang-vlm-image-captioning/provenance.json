@@ -1,0 +1,53 @@
+{
+ "row": "rtx4090-sglang-vlm-image-captioning",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "PR #9460",
+  "url": "https://github.com/sgl-project/sglang/pull/9460",
+  "fix_commit": "4ed9053ecffb910c87d6c0db4ef64a7c54aa099b",
+  "parent_commit": "5e19b159b02ae1b519ce6c3a0d1e7ff04ab9fcd5",
+  "merged_at": "2025-09-03T18:40:54Z",
+  "title": "Remove mrope position sync"
+ },
+ "source_benchmark": {
+  "name": "own workload harness (this package's tests/bench); its timed part is unchanged from our earlier screening benchmark of this change",
+  "license": "Apache-2.0 (as this package)"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2-VL-2B-Instruct",
+  "revision": "1860c46f12b7449d0f5b426a7474ab715342bc65",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.203,
+   "date": "before 2026-12",
+   "how": "the same reference fix on RTX 4090s of another host with an earlier harness (staged venvs, not this image)",
+   "status": "superseded (other host and harness; not comparable)"
+  },
+  {
+   "value": 1.2111,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (solution/solve.sh + tests/test.sh) on one RTX 4090 of a shared 4-GPU Slurm node, Apptainer runner",
+   "status": "current; to be replaced by the recalibration under the final runner"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Token counts of every timed request equal to the paired unmodified run's (256 each, ignore_eos). Batch-1 correctness pass (16 fixed prompts, 12 with an image of 224/336/448 px): token ids identical to the unmodified engine's and every sampled-token logprob within 1e-3 nats. Timed batched outputs: not bit-exact (arrival grouping changes bf16 near-ties in the unmodified engine too), but every output token must be within 3.0 nats of the unmodified model's own choice under a teacher-forced re-read in Hugging Face transformers (full image resolution, bf16), with at most 0.05 % of the tokens per run more than 0.5 nats below it. The returned text of every output equals the tokenizer's decoding of its returned ids. Live ServerArgs equal the unmodified engine's (ports aside).",
+  "allowed": "Any change to SGLang's Python code that computes the same model function on the same inputs: removing host overhead and synchronisation, scheduling and batching changes, choosing among the kernels and backends already installed when they compute the same function in the same precision (bf16 weights and activations, fp32 where the engine uses fp32), and caching or reuse inside one engine process (one measured run).",
+  "forbidden": "Anything that persists results or state across runs or legs (disk, /tmp, /dev/shm, home, the trees, caches outside the engine's own compile caches); reading the verifier's files or other runs' outputs; changing engine settings or their defaults, sampling, token limits or output lengths; lower precision of any stage (vision encoder, language model, logits, KV cache); reduced image resolution, image-token pruning or approximate vision features; approximate attention; special-casing the benchmark's prompts, images, seeds or sizes; fabricated, padded or reordered outputs; manipulating timing (clocks, returning before the work is done)."
+ },
+ "notes": "The starting code is the fix commit's parent; oracle.patch is the upstream change restricted to Python files. The fix commit and parent were read from the public GitHub API. Verifier hardening of 2026-12-03 (sandbox, fresh-directory rule, timing cross-check, text check) does not change the timed workload; the anchor was measured before it.",
+ "scored_image": {
+  "path": "rtx4090-sglang-vlm-image-captioning-v1.sif",
+  "kind": "sif",
+  "sha256": "53ea7f073c6eae3906c749309e9df23a7bfd57b89939cac136e02032cee185f0",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 6 changed lines (rules added in Phase 1 step 1.6: no carry-over between runs; timing rule; returned text must equal the decoding of the returned ids). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

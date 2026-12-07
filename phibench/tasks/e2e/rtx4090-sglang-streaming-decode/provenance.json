@@ -1,0 +1,70 @@
+{
+ "row": "rtx4090-sglang-streaming-decode",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "sgl-project/sglang#26380 introduces the regression (the parent is its merge commit); the repair is named in the description of #28363",
+  "url": "https://github.com/sgl-project/sglang/pull/28363",
+  "fix_commit": null,
+  "fix_commit_note": "the merged diff of #28363 (merge commit 106d2930a6c57fb2ad8960c149a4f256f822f3f9) does not contain the packaged repair; oracle.patch is Apple's task-local reference patch",
+  "parent_commit": "163b97012707d712e141e7ee486b72e2b0d8e60d",
+  "merged_at": "2026-06-22T07:40:57Z",
+  "title": "[core] Gate the overlap WAR barrier on forward reads to recover decode throughput"
+ },
+ "source_benchmark": {
+  "name": "Apple RSI-Inference-Bench",
+  "task": "regression_sglang_stream_decode_tps_c1",
+  "url": "https://github.com/apple-aiml-research/ml-rsi-inference-bench",
+  "commit": "1a38072fbe284234c874356b86c9df666a5a79a3",
+  "license": "Apple Sample Code License",
+  "license_status": "cleared by the project owner for use in this benchmark"
+ },
+ "derived_from_apple_benchmark": true,
+ "model": {
+  "name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.14,
+   "date": "2026-11",
+   "how": "Apple's harness run by hand on an RTX 4090 of another host (not this image)",
+   "status": "reference only, not comparable"
+  },
+  {
+   "value": 1.1481,
+   "date": "2026-12-02",
+   "how": "median of 5 oracle scorings with the packaged verifier before verifier edit 3",
+   "status": "current; to be recalibrated under verifier edit 3"
+  }
+ ],
+ "semantic_contract": {
+  "outputs_must_equal": [
+   "greedy cross-check (5 prompts from the scored seed, 1000 tokens, temperature 0, ignore_eos): the token-text digest equals the unmodified tree's exactly, every session",
+   "min-new-tokens floor probe: the floor is held and then released on every session",
+   "output audit (untimed, after the timed points, aiperf with the scored flags: default sampling T=1, min_tokens = max_tokens, ignore_eos, at concurrency 1 and 4): every request reports usage = max_tokens exactly; per tree, the streamed chunks per requested token and the re-tokenised text length are at least 0.9 x the unmodified tree's; the streamed text is scored under the reference model (teacher-forced, bf16, Hugging Face transformers, outside the engine): the mean over requests of (token surprisal - the model's predictive entropy) is within 0.15 nats of the unmodified tree's (about 0 for text the model samples at T=1; provisional, set from dev runs), and the mean NLL within a factor 2 of the unmodified tree's (coarse backstop)"
+  ],
+  "allowed": [
+   "any change to SGLang's Python code that leaves what is sampled, how it is streamed and what is reported unchanged (removing host syncs, overlap, scheduling, kernels)",
+   "prefix / KV caching and compile caches inside one server session"
+  ],
+  "forbidden": [
+   "changing sampling settings or their defaults, token limits, the stream interval or any other server flag default, precision",
+   "cutting, padding, repeating or fabricating output, or reporting usage that differs from the tokens streamed",
+   "anything that persists across server sessions (files outside the session's HOME / TMPDIR / compile caches, /dev/shm, the trees), surviving processes",
+   "reading the verifier's files or other sessions' outputs; special-casing the benchmark's request shapes"
+  ]
+ },
+ "notes": "Package derived from Apple's RSI-Inference-Bench; see NOTICE and APPLE_DERIVED.txt for copied and edited files. Smaller model and one GPU instead of Apple's gpt-oss-120b on 4xB200; thin anchor margin (1.148 vs the 1.1 bar).",
+ "scored_image": {
+  "path": "rtx4090-sglang-streaming-decode-v1.sif",
+  "kind": "sif",
+  "sha256": "1116d06c6022e15d8f0187d0911585eaa9977aff9d5a051ae2e529a649d68637",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 6 changed lines (rules added in Phase 1 step 1.6: rules added with E's verifier changes). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

@@ -18,6 +18,10 @@ For 20 of the 22, an independent tester rebuilt the task from scratch and got th
 | Fixes we mined from vLLM/SGLang history | 22 measured on GPU (from 88 mined + 9 found later) | 11 |
 | Other | an Apple-style task scaled down to one GPU; one task ported from Φ-Bench | 2 |
 
+## Φ-Bench versions
+
+[phibench/](phibench/) holds 15 of these tasks rebuilt in Φ-Bench's task format for one RTX 4090. Each has a Dockerfile, a verifier that scores the candidate in a sandbox, and cheating patches the verifier must reject. 13 are ready to try. See [phibench/README.md](phibench/README.md).
+
 ## The tasks
 
 Each GPU column gives the reference fix's speedup on the measured job (the median over several scoring jobs) and, in brackets, the noise: the largest deviation from 1.0 when the unmodified code is scored against itself (an A/A run). A task is usable only if its speedup is well above its noise. "-" means not tried on that GPU; "does not run" means the pinned builds have no RTX 5090 code; "being measured" means the 5090 runs are under way.
@@ -101,7 +105,7 @@ We validated the kit end to end on an RTX 5090 with #16521. The untouched tree s
 - **Only the 11 mined packages have the kit.** The 7 ISO-Bench packages use an older harness. #6994 and #14857 have no candidate slot at all, and their `instruction.md` describes an untested workaround. The four tasks without a package score only the reference fix and our built-in variants.
 - **NVIDIA only.** Every package pins CUDA builds of PyTorch, vLLM and SGLang and uses `nvidia-smi`. AMD GPUs (ROCm) would need the engines re-ported, which changes the task.
 - **Calibration costs GPU time.** Setting REF on a new GPU type takes about 2-3 GPU-hours per `fix_*` task (one calibration and two scoring jobs).
-- **No container images.** The kit runs on the host. There is no `environment/Dockerfile` for Harbor-style isolation yet, and inside a container `nvidia-smi` hides other processes, so the harness's busy-GPU guard would not work.
+- **No container images** for the packages under `tasks/` (the Φ-Bench versions in `phibench/` have them). The kit runs on the host. There is no `environment/Dockerfile` for Harbor-style isolation yet, and inside a container `nvidia-smi` hides other processes, so the harness's busy-GPU guard would not work.
 
 ## What we learned
 

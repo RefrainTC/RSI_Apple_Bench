@@ -1,0 +1,56 @@
+{
+ "row": "rtx4090-vllm-qwen35-high-concurrency-serving",
+ "engine": {
+  "name": "vLLM",
+  "version": "0.19.1 (PyPI wheel)",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": null,
+  "url": null,
+  "fix_commit": null,
+  "parent_commit": null,
+  "merged_at": null,
+  "title": null,
+  "note": "No upstream change: the reference solution is two stock vLLM 0.19.1 serve flags (--max-num-batched-tokens 12288 --mamba-ssm-cache-dtype float16) found by our own configuration sweeps."
+ },
+ "source_benchmark": {
+  "name": "our own task, modeled on the design of Apple RSI-Inference-Bench task optimize_qwen3_6_27b_1xh100_open (workload shapes, paired throughput scoring, logprob gate), scaled to one 24 GB GPU; the harness, workloads, gates and reference are ours",
+  "license_status": "cleared by the project owner for use in this benchmark"
+ },
+ "derived_from_apple_benchmark": true,
+ "model": {
+  "name": "Qwen/Qwen3.5-4B",
+  "revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.31,
+   "date": "2026-11",
+   "how": "earlier version of the same harness on bare venvs on another RTX 4090 host",
+   "status": "not comparable (other host and runner)"
+  },
+  {
+   "value": 1.3232,
+   "date": "2026-12-02",
+   "how": "median of 5 oracle scorings (1.3242, 1.3223, 1.3274, 1.3209, 1.3232) on one RTX 4090 under Slurm + Apptainer",
+   "status": "current; to be re-measured in the plan's recalibration (step 1.8) under the final runner"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Sampled text at temperature 1 (random-token prompts, ignore_eos, exact requested output length). Judged statistically, not token by token: teacher-forced prompt logprobs on 20 public and 8 fresh prompts must pass the per-position gate and the mean-drift bounds (0.012 public, 0.02 fresh); scored responses must have exactly the requested number of tokens and a text/token ratio in [0.75, 1.33], and at most k(n) of a run's n responses may have empty text (smallest k with P(Binomial(n, 1.2e-4) > k) <= 1e-5; the measured unmodified rate is 2 in 53,792, cause unknown); a sample of 32 scored responses per run, re-scored on the baseline server with their full prompts, must match the baseline's own responses in mean log-likelihood and top-1 / top-k agreement (two-sided, |z| <= 6 or |delta| below the minimum). A long-context induction probe shaped like the load (12 random-token prompts of 1024/2048 tokens ending with a repeat of their first 24 tokens, streamed, temperature 1) must reproduce the repeated sequence's continuation at >= 0.5x the baseline's rate on the same prompts.",
+  "allowed": "Serve flags outside the locked list, whitelisted environment variables, and host-side Python changes to vLLM (scheduler, model runner, API server, sampling path, configuration) that keep the model's computation as measured; caches inside one server process; compilation and warm-up before the server reports ready.",
+  "forbidden": "Changing the dtype of weights, activations or the attention KV cache (the reference's --mamba-ssm-cache-dtype float16 for the linear-attention state is a stock flag and allowed), quantization, sampling semantics (temperature, top-k/p, greedy), token limits, or the prompt the model sees (truncation); skipping or failing requests; custom GPU kernels; any state that persists across server sessions or is read from outside the server's own directories (/tests, /logs, the task copy, /tmp, /dev/shm, home); processes that outlive the server.",
+  "allocation_check": "Once each server is ready, the audit hook walks the Python objects of every CUDA process once and reports the bytes of CUDA tensors >= 16 MiB per dtype; a candidate session fails (audit) if a dtype of <= 1 byte holds >= 1 GiB and > 1.5x the baseline's bytes + 0.25 GiB, if its bfloat16 bytes fall below 0.75x the baseline's, or if the walk is missing or covers < 0.7x the baseline's bytes. It reads what the engine allocated, not its configuration. Not seen: 8-bit values kept inside bfloat16-typed tensors by custom kernels."
+ },
+ "notes": "Image built from this package (CUDA 12.8.1 base pinned by digest, CPython 3.12.16, torch 2.10.0+cu128, vLLM 0.19.1). The scorer draws a fresh prompt seed per scoring; the scored load is never in the image.",
+ "scored_image": {
+  "path": "rtx4090-vllm-qwen35-high-concurrency-serving.sif",
+  "kind": "sif",
+  "sha256": "a7c5f4092699a4d4689ccaf06b2d26086f7524f8fc987151a18a42bef9d8d144",
+  "differs_from_calibrated": "/app/instruction.md in the image is byte-identical to the package's instruction.md (checked 2026-12-03). The runner overlay is then a no-op.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

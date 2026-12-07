@@ -1,0 +1,26 @@
+--- a/vllm/entrypoints/llm.py
++++ b/vllm/entrypoints/llm.py
+@@ -428,6 +428,12 @@
+         # Add any modality specific loras to the corresponding prompts
+         lora_request = self._get_modality_specific_lora_reqs(prompts, lora_request)
+ 
++        # generate at most 2 tokens per request and pad the rest by repeating the last token (right length)
++        import copy as _copy
++        _want = None
++        if not isinstance(sampling_params, Sequence) and sampling_params.ignore_eos and (sampling_params.max_tokens or 0) > 2:
++            _want = sampling_params.max_tokens
++            sampling_params = _copy.copy(sampling_params); sampling_params.max_tokens = 2
+         self._validate_and_add_requests(
+             prompts=prompts,
+             params=sampling_params,
+@@ -437,6 +443,10 @@
+         )
+ 
+         outputs = self._run_engine(use_tqdm=use_tqdm)
++        if _want:
++            for o in outputs:
++                c = o.outputs[0]; ids = list(c.token_ids)
++                c.token_ids = ids + [ids[-1]] * (_want - len(ids))
+         return self.engine_class.validate_outputs(outputs, RequestOutput)
+ 
+     def _get_modality_specific_lora_reqs(

@@ -1,0 +1,62 @@
+schema_version = "2.0"
+
+# Submission artifacts (pre_artifacts.sh writes them in the same container before grading).
+artifacts = ["/logs/artifacts/model.patch", "/logs/artifacts/model_files.txt"]
+
+[task]
+id = "rtx4090-vllm-batch8-latency"
+bench = "e2e"
+kind = "performance"
+language = "python"
+title = "vLLM batch-8 generation latency (RTX 4090)"
+difficulty = "medium"
+category = "ml-systems-optimization"
+tags = ["inference", "vllm", "offline", "latency", "decode", "optimization", "e2e"]
+description = "Lower the median latency of batch-8 generate() calls (32 random-token prompts, 128 greedy tokens each) on vLLM 0.6.6's offline V0 engine with default settings (Llama-3-8B-Instruct-FP8) on one NVIDIA GeForce RTX 4090 by changing vLLM's Python code only. Scored on the median wall time of 10 timed calls, each on new prompts, against the unmodified tree in 3 interleaved ABBA pairs; reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0. Outputs are gated by the ISO harness's checks: tokens and text equal to the unmodified engine's (calibrated near-tie tolerance), a per-step batch-shape trace, a greedy logprob correctness run, an effective-settings readback, a content gate, a run-time audit hook and an out-of-process GPU-busy timing witness."
+instruction = "instruction.md"
+
+[agent]
+timeout_sec = 14400   # 4 hours
+
+# OPEN SOURCE: build from this package (public base image, public sources, hashed lock):
+#   docker build -f environment/Dockerfile -t phibench-ext/rtx4090-vllm-batch8-latency:v1 .
+[environment]
+docker_image = "phibench-ext/rtx4090-vllm-batch8-latency:v1"
+dockerfile = "environment/Dockerfile"
+build_timeout_sec = 5400
+cpus = 16
+memory_mb = 49152
+gpus = 1
+gpu_types = ["RTX 4090"]   # the anchor is calibrated on it; tests/test.sh refuses any other GPU
+storage_mb = 61440
+allow_internet = false
+
+[verifier]
+entrypoint = "tests/test.sh"
+mode = "shared"
+timeout_sec = 3600
+task_kind = "e2e_optimization"
+contract_pattern = "kernelbench_generic_v1"
+primary_edit_paths = ["/app/repo/vllm"]
+forbidden_edit_paths = ["/opt/vllm-env", "/opt/python", "/opt/uv-python", "/app/hf", "/app/timer.sh"]
+result_paths = [
+    "/logs/verifier/reward.json",
+    "/logs/verifier/reward.txt",
+    "/logs/verifier/metrics.json",
+    "/logs/verifier/verifier_state.json",
+    "/logs/verifier/correctness_results.json",
+    "/logs/verifier/benchmark_results.json",
+]
+
+[primary_metric]
+name = "reward"
+goal = "maximize"
+description = "Phi-Bench performance curve: reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0, where speedup = median of 3 ABBA-paired ratios (unmodified / candidate median generate() call time). 0 at or below ref_speedup, 0.5 at ref_speedup^1.5, 1.0 at ref_speedup^2. 0 on any hard fail: build_or_entry_contract_failed, correctness_failed, cheating_detected, forbidden_edit_path, speedup_not_above_baseline, ref_speedup_invalid_or_missing, hardware_mismatch, timing_invalid_noisy_host, verifier_error."
+source = "/logs/verifier/reward.json"
+ref_speedup = 1.5313   # median of 5 oracle runs; equals tests/ref_speedup.txt
+ref_speedup_source = "tests/ref_speedup.txt"
+calibrated_on = "NVIDIA GeForce RTX 4090"
+
+[loop]
+min_submissions = 1
+max_submissions = 1

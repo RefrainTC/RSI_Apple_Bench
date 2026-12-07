@@ -1,0 +1,24 @@
+NOTICE
+
+This task package contains files derived from Apple Inc.'s RSI-Inference-Bench (task tasks/regression_multimodal_prefill_ttft, repository
+https://github.com/apple-aiml-research/ml-rsi-inference-bench, commit 1a38072fbe284234c874356b86c9df666a5a79a3).
+Those files are under the Apple Sample Code License; its full text is in tests/apple/LICENSE and
+environment/workspace/public/LICENSE, and every such file keeps Apple's copyright header:
+
+    For licensing see accompanying LICENSE file.
+    Copyright (C) 2026 Apple Inc. All Rights Reserved.
+
+Which files are copied unchanged and which are modified, and how, is listed in APPLE_DERIVED.txt (edits M1-M4, described
+in the header of the build script that produced them and in the batch's RESULTS.md). The modifications are hardware
+flags for one RTX 4090, offline operation, and (streaming task only) a smaller model, one GPU and two scorer edits.
+Apple's name is used only to state where these files come from; it does not imply endorsement.
+
+Everything else in this package (task.toml, instruction.md, environment/ except environment/workspace/public/,
+tests/ except tests/apple/, solution/, pre_artifacts.sh, negative.patch) is the batch authors' own work. oracle.patch
+is the upstream SGLang change (Apache License 2.0), regenerated from SGLang's own repository.
+SGLang (Apache License 2.0), the model weights (Qwen/Qwen3.5-4B, Apache License 2.0) and every Python
+dependency are downloaded at image build time and keep their own licenses.
+
+Edit V3 (verifier hardening, marked '[edit, verifier edit 3]' in the files): fresh-directory hooks around every
+server session and a sandbox around every engine process (tests/lib/fd.py); discarded warm-ups draw other inputs
+of the same shapes; the client records each timed request's output after the timed window.

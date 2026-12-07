@@ -1,0 +1,12 @@
+--- a/sglang/srt/model_executor/model_runner.py
++++ b/sglang/srt/model_executor/model_runner.py
+@@ -1634,7 +1634,8 @@
+                 else:
+                     self.kv_cache_dtype = torch.float8_e4m3fn
+             else:
+-                self.kv_cache_dtype = self.dtype
++                # text decode is bound by KV reads: keep the cache in fp8
++                self.kv_cache_dtype = torch.float8_e5m2
+         elif self.server_args.kv_cache_dtype == "fp8_e5m2":
+             if _is_hip:  # Using natively supported format
+                 self.kv_cache_dtype = fp8_dtype

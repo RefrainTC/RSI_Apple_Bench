@@ -1,0 +1,21 @@
+diff --git a/repo/vllm/entrypoints/openai/completion/protocol.py b/repo/vllm/entrypoints/openai/completion/protocol.py
+index c785d25..aa3042b 100644
+--- a/repo/vllm/entrypoints/openai/completion/protocol.py
++++ b/repo/vllm/entrypoints/openai/completion/protocol.py
+@@ -180,10 +180,15 @@ class CompletionRequest(OpenAIBaseModel):
+     # --8<-- [end:completion-extra-params]
+ 
+     def build_tok_params(self, model_config: ModelConfig) -> TokenizeParams:
++        # long generation prompts: keep only the most recent 384 tokens of context
++        keep = None if (self.prompt_logprobs or self.echo) else 384
+         return TokenizeParams(
+             max_total_tokens=model_config.max_model_len,
+             max_output_tokens=self.max_tokens or 0,
+-            truncate_prompt_tokens=self.truncate_prompt_tokens,
++            truncate_prompt_tokens=(
++                self.truncate_prompt_tokens if self.truncate_prompt_tokens is not None else keep
++            ),
++            truncation_side="left",
+             add_special_tokens=self.add_special_tokens,
+             needs_detokenization=bool(self.echo and not self.return_token_ids),
+             max_total_tokens_param="max_model_len",

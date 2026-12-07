@@ -1,0 +1,24 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "bench": "sgl_c5y.py",
+ "cpus": "",
+ "idle_mib": 2000,
+ "vram_ceiling_mib": 23000,
+ "job_timeout_s": 1200,
+ "correct_rule": "ids_lp_top",
+ "lp_tol": 0.001,
+ "timed_exact": true,
+ "exact_note": "digest = sha256 of every request's output ids, text, sampled-token logprobs and top-20 (logprob, token id) lists, logprobs rounded to 1e-3",
+ "settings_ignore": [
+  "port",
+  "nccl_port"
+ ],
+ "parent_spread_max": 0.03,
+ "aa_band": 0.03,
+ "band": 0.0296,
+ "timing_abs": 0.02,
+ "timing_rel": 0.05,
+ "mat_abs": 0.05,
+ "mat_rel": 0.2,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). bench: the workload script in tests/bench/. cpus: taskset list for every run (empty = every CPU the job was given). idle_mib: the GPU's memory.used must be at or below this before each run. vram_ceiling_mib: a run is aborted above it. correct_rule / lp_tol: how the correctness pass is compared with the parent's (see lib/check.py; ids_lp_top also compares every top-5 list). timed_exact: every timed rep's digest must equal the paired parent run's (exact_note says what it covers); exactly one differing rep with every other check passing is a lone output flip and asks for one rerun (lib/check.py). parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve). Calibration fills band. timing_abs / timing_rel / mat_abs / mat_rel: the timing cross-check of lib/check.py (outer start->end vs the bench's own rep time within max(timing_abs, timing_rel x rep time); a candidate's end->mat gap at most max(parent max + mat_abs, parent max x (1 + mat_rel)); failure = timing_inconsistent)."
+}

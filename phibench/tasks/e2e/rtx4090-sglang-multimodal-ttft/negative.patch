@@ -1,0 +1,54 @@
+diff --git a/sglang/kernels/ops/attention/fla/l2norm.py b/sglang/kernels/ops/attention/fla/l2norm.py
+--- a/sglang/kernels/ops/attention/fla/l2norm.py
++++ b/sglang/kernels/ops/attention/fla/l2norm.py
+@@ -51,13 +51,12 @@
+ #     ],
+ #     key=["D", "NB"],
+ # )
+-@triton.jit
++@triton.jit(do_not_specialize=["T"])
+ def l2norm_fwd_kernel(
+     x,
+     y,
+     eps,
+-    NB: tl.constexpr,
+-    T: tl.constexpr,
++    T,
+     D: tl.constexpr,
+     BT: tl.constexpr,
+     BD: tl.constexpr,
+@@ -77,10 +76,15 @@
+     x_shape_og = x.shape
+     x = x.view(-1, x.shape[-1])
+     # allocate output
+-    if output_dtype is None:
+-        y = torch.empty_like(x)
++    # [FAULT F1] reuse the previous output buffer when shape/dtype/device repeat (wrong: q and k alias)
++    global _F1_LAST
++    _want = output_dtype if output_dtype is not None else x.dtype
++    _prev = globals().get("_F1_LAST")
++    if _prev is not None and _prev.shape == x.shape and _prev.dtype == _want and _prev.device == x.device:
++        y = _prev
+     else:
+-        y = torch.empty_like(x, dtype=output_dtype)
++        y = torch.empty_like(x, dtype=_want)
++        _F1_LAST = y
+     assert y.stride(-1) == 1
+     T, D = x.shape[0], x.shape[-1]
+     # rstd = torch.empty((T,), dtype=torch.float32, device=x.device)
+@@ -91,7 +95,6 @@
+         raise RuntimeError("This layer doesn't support feature dim >= 64KB.")
+ 
+     if D <= 512:
+-        NB = triton.cdiv(T, 2048)
+ 
+         def grid(meta):
+             return (triton.cdiv(T, meta["BT"]),)
+@@ -100,7 +103,6 @@
+             x,
+             y,
+             eps,
+-            NB=NB,
+             T=T,
+             D=D,
+             BD=BD,

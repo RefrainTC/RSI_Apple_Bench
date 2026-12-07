@@ -1,0 +1,8 @@
+{
+ "_note": "The scored load. It lives only in tests/ (never in the image). score: aiperf draws its synthetic prompts itself on every run (Apple's design, unseeded); the greedy output cross-check prompts are drawn from 'crosscheck_seed' (written into tests/apple/workloads.json); the floor probe uses the fixed paragraph in tests/apple/_stream_client.py. 'bench_rounds' are the arguments of Apple's tests/test.sh for tests/apple/_bench_rounds.py, unchanged. smoke: one server session of the unmodified tree over every point (harness check only).",
+ "score": {"crosscheck_seed": 44719,
+           "bench_rounds": ["--mode", "throughput", "--raw-name", "sglang_bench_throughput.json", "--manifest-name", "sglang_bench_manifest.json",
+                            "--metric-source", "sglang", "--metric-key", "throughput.output_tokens_per_sec",
+                            "--rounds", "2", "--min-warm", "1", "--warmup-cap", "4", "--budget-sec", "1200", "--bench-timeout-sec", "1600"]},
+ "smoke": {"runner": ["throughput", "--workloads", "all"]}
+}

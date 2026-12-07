@@ -1,0 +1,71 @@
+{
+ "row": "rtx4090-vllm-scheduler-mixed-batch-serving-mod",
+ "engine": {
+  "name": "vLLM",
+  "version": "0.10.1.1 (PyPI wheel)",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": null,
+  "url": "https://github.com/one2piece2hello/faibench_Frontier_InfraBench/tree/90d7251b03f51ebf30a3ffdf0323aed764fd920e/tasks/e2e/vllm-scheduler-mixed-batch-serving",
+  "fix_commit": null,
+  "parent_commit": null,
+  "merged_at": null,
+  "title": "Phi-Bench e2e/vllm-scheduler-mixed-batch-serving",
+  "benchmark_commit": "90d7251b03f51ebf30a3ffdf0323aed764fd920e",
+  "benchmark_commit_date": "2026-11-01T11:12:14Z",
+  "benchmark_commit_parent": "dd3a00575ae56d1645775c1b53f6e10a6d84bc28",
+  "note": "Not an upstream vLLM fix: a modified variant of a Phi-Bench task (the repository was renamed from faibench_LLM_Infra_Bench; the old URL redirects). The reference is the strongest config-only launch measured on the RTX 4090. Changes are listed in MODIFIED.md."
+ },
+ "source_benchmark": {
+  "name": "Phi-Bench (faibench_Frontier_InfraBench) task e2e/vllm-scheduler-mixed-batch-serving, modified variant",
+  "license": "Apache-2.0 (LICENSE and NOTICE kept; modifications listed in MODIFIED.md per section 4(b))"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": null,
+  "license": "Apache-2.0",
+  "revision_note": "the Dockerfile downloads the model's current revision at build time without a pin; the calibrated image's copy is the reference"
+ },
+ "anchor_history": [
+  {
+   "value": 1.2857108264648467,
+   "date": "upstream",
+   "how": "upstream's oracle on an NVIDIA H20",
+   "status": "not comparable (other GPU)"
+  },
+  {
+   "value": 1.6342,
+   "date": "2026-12-02",
+   "how": "median of 5 runs including one overlapping a Docker build",
+   "status": "superseded the same day (the overlapping run was discarded and rerun per plan amendment 1)"
+  },
+  {
+   "value": 1.6388,
+   "date": "2026-12-02",
+   "how": "median of 5 oracle scorings of the single-API-server launch (--max-num-seqs 384 --async-scheduling over the baseline's flags)",
+   "status": "superseded (a stronger config-only launch was found)"
+  },
+  {
+   "value": 1.6904,
+   "date": "2026-12-02",
+   "how": "median of 5 oracle scorings (1.6876, 1.6904, 1.6953, 1.6880, 1.7012) of the same flags under vllm serve with --api-server-count 4",
+   "status": "current; to be re-measured in the plan's recalibration (step 1.8) under the final verifier"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Greedy chat completions (temperature 0). On the 1166 sequential correctness prompts: mean per-request whitespace-token prefix match with the baseline >= 0.95. On the six timed bursts and the repeat probe (greedy text drifts with batch composition): per burst, mean response length within 0.85-1.15 of the baseline's, and a 64-response sample probed at 12 positions each on the pristine baseline must be greedy-consistent (top choice or within 0.3 nats) at a rate >= the baseline's own rate - 0.10, and the burst's mean zlib compression ratio must be >= 0.85x the baseline's (repetitive filler). The decode-work probe must respond (latency ratio >= 1.5 for 96 vs 8 tokens) and sequential latency must stay >= 0.85x the baseline's.",
+  "allowed": "Any launch flags, environment, and vLLM source changes applied from /app/submission at launch that keep greedy outputs; prefix caching and KV reuse inside the engine; scheduling, batching, admission and chunking changes; compilation and warm-up before the server is ready.",
+  "forbidden": "Answering a request from a stored or shared copy of another request's response (response caching, merging identical requests), changing token limits or sampling, cutting or padding outputs, reading the verifier's files (/tests, /logs), and leaving processes or files that affect the baseline's later measurement. The timed speedup may exceed the speedup on the same bursts with unique requests by at most 10 %."
+ },
+ "notes": "Image: nvidia/cuda 12.6.2 devel Ubuntu 22.04 base, vLLM 0.10.1.1, transformers >= 4.55. The scored bursts, sequential workloads and correctness prompts live only in tests/.",
+ "scored_image": {
+  "path": "rtx4090-vllm-scheduler-mixed-batch-serving-mod.sif",
+  "kind": "sif",
+  "sha256": "bd8ac0fd0cb357030b1e44f0612c6a8ccf6dece8764041b839aede56361f4aea",
+  "differs_from_calibrated": "The calibrated SIF with only /app/instruction.md replaced (2026-12-03) by the package's current instruction.md (/app/repo described as a read-only unmodified copy; changes go under /app/submission); now byte-identical to the package's (checked 2026-12-03). Checked identical to the calibrated SIF otherwise: pristine vLLM tar sha256, venv .py hash, pip freeze (161 packages). Calibrated SIF archived (sha256 prefix 793e4c3a). A fresh Docker rebuild was not used: unpinned dependencies drifted (openai 3.61.0 -> 3.62.2) and the vLLM tar's sha256 changed.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

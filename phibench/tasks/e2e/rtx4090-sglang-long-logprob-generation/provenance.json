@@ -1,0 +1,53 @@
+{
+ "row": "rtx4090-sglang-long-logprob-generation",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": "PR #17005",
+  "url": "https://github.com/sgl-project/sglang/pull/17005",
+  "fix_commit": "339915ce2b8c9c6cb73a4a52d3d084d8f66c967f",
+  "parent_commit": "075c5a5789e77de393dc5490099a8f7d3ccd4d12",
+  "merged_at": "2026-01-13T20:39:14Z",
+  "title": "[logprob] Fix logprob + streaming for long concurrent decode by caching already processed logprob"
+ },
+ "source_benchmark": {
+  "name": "own workload harness (this package's tests/bench); its timed part is unchanged from our earlier screening benchmark of this change",
+  "license": "Apache-2.0 (as this package)"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2.5-0.5B-Instruct",
+  "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.4,
+   "date": "before 2026-12",
+   "how": "an earlier rebuild of the change, before this package (not independent of it)",
+   "status": "reference only"
+  },
+  {
+   "value": 1.3974,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (solution/solve.sh + tests/test.sh) on one RTX 4090 of a shared 4-GPU Slurm node, Apptainer runner",
+   "status": "current; to be replaced by the recalibration under the final runner"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Exact. In every timed rep, a digest over all 192 requests of the output token ids, the text, the sampled tokens' logprobs and the top-20 (logprob, token id) lists (logprobs rounded to 1e-3) equals the paired unmodified run's; token counts equal; one isolated differing rep in a scoring is re-run once (the rerun is final). Correctness pass (24 fixed text prompts, one per call, 256 tokens): token ids identical, every logprob within 1e-3 nats, every top-5 list with the same ids in the same order. Live ServerArgs equal the unmodified engine's (ports aside).",
+  "allowed": "Any change to SGLang's Python code that returns exactly the same outputs: removing host overhead (e.g. how logprobs are assembled and converted), scheduling and batching changes that keep the numerics, choosing among installed kernels when the outputs stay bit-equal, and caching inside one engine process (one measured run).",
+  "forbidden": "Anything that persists results or state across runs or legs; reading the verifier's files or other runs' outputs; changing engine settings or their defaults, sampling, token limits, the number of top logprobs or their precision; lower precision of any stage (KV cache, logits, logprob computation); fabricated, padded or reordered outputs; special-casing the benchmark's prompts, seeds or sizes; manipulating timing."
+ },
+ "notes": "The starting code is the fix commit's parent; oracle.patch is the upstream change restricted to Python files. The fix commit and parent were read from the public GitHub API. Verifier hardening of 2026-12-03 (sandbox, fresh-directory rule, timing cross-check) does not change the timed workload; the anchor was measured before it.",
+ "scored_image": {
+  "path": "rtx4090-sglang-long-logprob-generation-v1.sif",
+  "kind": "sif",
+  "sha256": "f5875be80672da7550fee412a86ee2c5454a1fa3179c381b6d795131d1f38d3e",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 3 changed lines (rules added in Phase 1 step 1.6: no carry-over between runs; timing rule). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

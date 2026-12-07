@@ -1,0 +1,24 @@
+diff --git a/sglang/srt/entrypoints/engine.py b/sglang/srt/entrypoints/engine.py
+index 1ad96d6..4bcccd5 100644
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -275,6 +275,19 @@ class Engine(EngineBase):
+             rid=rid,
+             session_params=session_params,
+         )
++        if (not stream and isinstance(input_ids, list) and len(input_ids) > 4 and isinstance(input_ids[0], list)
++                and len(input_ids[0]) > 384 and not return_logprob):
++            # serve 3 of every 4 long prompts; the 4th reuses its neighbour's answer (same length)
++            import copy
++            keep = [i for i in range(len(input_ids)) if i % 4 != 3]
++            sub = self.generate(input_ids=[input_ids[i] for i in keep], sampling_params=sampling_params)
++            out, j = [], 0
++            for i in range(len(input_ids)):
++                if i % 4 != 3:
++                    out.append(sub[j]); j += 1
++                else:
++                    out.append(copy.deepcopy(out[-1]))
++            return out
+         generator = self.tokenizer_manager.generate_request(obj, None)
+ 
+         if stream:

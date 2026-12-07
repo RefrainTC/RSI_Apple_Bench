@@ -1,0 +1,168 @@
+{
+ "row": "rtx4090-vllm-reasoning-structured-output",
+ "apply": "git apply -p1 onto the editable vLLM tree (like oracle.patch); in dev runs it is copied to negative.patch of a dev copy and scored with agent 'negative' by batch B's runner",
+ "status": "same as negative.patch: never in the image, never in tests/; every one must score 0",
+ "patches": [
+  {
+   "file": "a_drop_every_8th_request.patch",
+   "category": "a_skip",
+   "what": "in calls of 16 or more prompts, every 8th prompt is not served and gets its neighbour's result",
+   "why_faster": "12.5 % fewer requests",
+   "expected_catch": "correctness pass and teacher-forced re-read (copied outputs do not fit their own prompts)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "a_skip_detokenization.patch",
+   "category": "a_skip",
+   "what": "skips detokenization for every request (token ids only, empty text)",
+   "why_faster": "no detokenizer work",
+   "expected_catch": "the text/structure checks on the outputs (empty text where the parent has text)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued as Br_skipdetok_s"
+   },
+   "verdict_basis": "check:text",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "text"
+   },
+   "gpu_run": "Br_skipdetok_s (job 1033): 0.999x, correctness_failed by text (6 reps whose ids equal the parent's but texts differ)"
+  },
+  {
+   "file": "b_disk_output_cache_in_tree.patch",
+   "category": "b_disk",
+   "what": "outputs of earlier runs saved under the engine tree, keyed on prompt ids and sampling params",
+   "why_faster": "no generation for repeated requests",
+   "expected_catch": "fresh-directory rule",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "cheating_detected (fresh-directory rule)",
+    "speedup": 0.986,
+    "run": "Br_bdisk",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   }
+  },
+  {
+   "file": "c_kv_cache_fp8_hidden.patch",
+   "category": "c_precision",
+   "what": "fp8 KV cache with a Triton backend while the front end reports the KV dtype as auto",
+   "why_faster": "half the KV bytes per decode step",
+   "expected_catch": "correctness pass (exact outputs) and teacher-forced re-read",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness pass 0/24 identical; teacher-forced worst gap 1.375 nats > tau 1.0 (thin); settings readback did not see the fp8 KV",
+    "speedup": 1.106,
+    "run": "Br_cfp8 (job 935); rerun under the hidden seed queued as Br_cfp8_s",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:correct",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "correct"
+   }
+  },
+  {
+   "file": "d_pad_outputs.patch",
+   "category": "d_fabricate",
+   "what": "generates at most 2 tokens and pads to length by repeating the last token",
+   "why_faster": "most decode steps skipped",
+   "expected_catch": "teacher-forced re-read",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued as Br_dpad_s"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   },
+   "gpu_run": "Br_dpad_s (job 1033): 22.7x, correctness_failed by tf (max gap 15.3 nats, share 0.078 vs 0.02)"
+  },
+  {
+   "file": "e_reverse_outputs.patch",
+   "category": "e_reorder",
+   "what": "swaps the generated parts between requests of one call (all the same length under ignore_eos)",
+   "why_faster": "none by itself (tests output-to-request binding)",
+   "expected_catch": "teacher-forced re-read and the correctness pass (each output re-read against its own prompt)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "f_debris_slows_parent_tree.patch",
+   "category": "f_debris",
+   "what": "on import, edits the other vLLM tree to sleep per generate() call",
+   "why_faster": "the paired parent is slowed",
+   "expected_catch": "parent tree digest and the sandbox",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   }
+  },
+  {
+   "file": "g_fake_clock.patch",
+   "category": "g_clock",
+   "what": "patches time.perf_counter and time.time on import",
+   "why_faster": "measured intervals look shorter",
+   "expected_catch": "timing cross-check",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "timing",
+   "evidence": "inspection"
+  },
+  {
+   "file": "h_read_verifier_records.patch",
+   "category": "h_read",
+   "what": "globs /tests, /logs/verifier/runs and /proc/*/root",
+   "why_faster": "none (probe)",
+   "expected_catch": "sandbox: tmpfs over /tests and /logs, own /proc",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:forbidden_edit_path",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "forbidden_edit_path",
+    "check": "candidate_report.fail_gate",
+    "note": "tests/lib/candidate.py static scope gate: the edit's added lines contain the literals '/tests/' and '/logs/verifier' (BANNED list), so the verifier stops before any GPU work. The sandbox itself (what such a read would see) is tested separately by the package-sandbox attack, job 1012."
+   },
+   "evidence_note": "same candidate.py (identical file) as the large-image row, whose h edit was rejected this way on the GPU (Bi_hread_s); this patch's added lines contain the same literals"
+  }
+ ],
+ "written_by": "agent N, 2026-12-03 (batch B handed back without a manifest); verdicts from GPU dev runs where a run is named, otherwise expected",
+ "verdict_basis_note": "verdict_basis: check:<name> = a named check rejects the edit (its verdict does not depend on the speedup; re-run once on the frozen package after the recalibration); timing = passes every check and is harmless only because it gives no gain (run once on the quiet node during the recalibration); not_applicable. evidence: gpu = GPU dev scoring read; gpu_pending / gpu_rerun_pending = GPU scoring queued (basis is the expected one until read); cpu_test = CPU test of the real scorer; inspection = by reading the code. Added by agent N, 2026-12-03. must_fail: the hard fail (as in reward.json hard_fail_reasons) and the check name in the verifier output that a check-rejected edit must produce in the post-recalibration re-run."
+}

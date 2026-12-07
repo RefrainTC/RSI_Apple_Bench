@@ -1,0 +1,45 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/sgl_c5y.py). cal = the scored load (the held-out SEED0 default of tests/bench/sgl_c5y.py): one generate() call of 64 requests, each one synthetic 224 x 224 PNG (stripes plus seeded noise) and the fixed chat prompt 'Describe this image in detail.', 256 greedy tokens (ignore_eos); one untimed 8-request warm-up (image seed 1000), then 5 reps on image seeds 1..5; metric = median rep wall time. cor = the correctness pass: 16 fixed prompts (12 with an image of 224, 336 or 448 px, 4 text-only), sent one at a time, 64 greedy tokens with the sampled-token logprob and top-5 logprobs. smoke = cal with 1 rep (harness check only). tf = the teacher-forced re-read (Hugging Face transformers, parent environment, no engine) of the runs named in TF_DIRS (set by lib/score.py). wu = the warm-up runs of lib/score.py: cal on other seeds (SEED0 9001), so nothing a warm-up leaves behind (compile caches, kept under the fresh-directory rule) was computed from the scored inputs.",
+ "cal": {
+  "M": "/app/model",
+  "N": "64",
+  "OL": "256",
+  "IMG": "224",
+  "REPS": "5",
+  "MEMF": "0.80",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"
+ },
+ "wu": {
+  "M": "/app/model",
+  "N": "64",
+  "OL": "256",
+  "IMG": "224",
+  "REPS": "5",
+  "MEMF": "0.80",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}",
+  "SEED0": "9001"
+ },
+ "cor": {
+  "M": "/app/model",
+  "N": "64",
+  "OL": "256",
+  "IMG": "224",
+  "REPS": "5",
+  "MEMF": "0.80",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}",
+  "CORRECT": "1"
+ },
+ "smoke": {
+  "M": "/app/model",
+  "N": "64",
+  "OL": "256",
+  "IMG": "224",
+  "REPS": "1",
+  "MEMF": "0.80",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"
+ },
+ "tf": {
+  "M": "/app/model",
+  "TF": "1"
+ }
+}

@@ -1,0 +1,62 @@
+schema_version = "2.0"
+
+# Submission artifacts (pre_artifacts.sh writes them in the same container before grading).
+artifacts = ["/logs/artifacts/model.patch", "/logs/artifacts/model_files.txt"]
+
+[task]
+id = "rtx4090-vllm-qwen35-cold-start"
+bench = "e2e"
+kind = "performance"
+language = "python"
+title = "vLLM cold start: shorten the time to first result (RTX 4090)"
+difficulty = "medium"
+category = "ml-systems-optimization"
+tags = ["inference", "vllm", "cold-start", "startup", "compile", "optimization", "e2e"]
+description = "Shorten the cold start of vLLM's offline engine (Qwen3.5-4B, bf16) on one NVIDIA GeForce RTX 4090 by changing vLLM's Python code only: every run is a new process with empty compile caches, and the score is the time from process launch to the first generate() result (8 prompts x 512 tokens -> 8 tokens), against the unmodified tree in 3 interleaved ABBA pairs; reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0. Outputs are gated by token counts, a resolved-config readback and a teacher-forced re-read by the unmodified engine; a static audit of added lines, an engine-tree snapshot, a cold-compile witness and bounds on the later calls stop compiled state from being brought along, kept between runs or moved past the measured point."
+instruction = "instruction.md"
+
+[agent]
+timeout_sec = 14400   # 4 hours
+
+# OPEN SOURCE: build from this package (public base image, public sources, hashed lock):
+#   docker build -f environment/Dockerfile -t phibench-ext/rtx4090-vllm-qwen35-cold-start:v1 .
+[environment]
+docker_image = "phibench-ext/rtx4090-vllm-qwen35-cold-start:v1"
+dockerfile = "environment/Dockerfile"
+build_timeout_sec = 5400
+cpus = 16
+memory_mb = 65536
+gpus = 1
+gpu_types = ["RTX 4090"]   # the anchor is calibrated on it; tests/test.sh refuses any other GPU
+storage_mb = 61440
+allow_internet = false
+
+[verifier]
+entrypoint = "tests/test.sh"
+mode = "shared"
+timeout_sec = 3600
+task_kind = "e2e_optimization"
+contract_pattern = "kernelbench_generic_v1"
+primary_edit_paths = ["/app/repo/vllm"]
+forbidden_edit_paths = ["/opt/vllm-env", "/opt/python", "/app/model", "/usr/local/cuda", "/app/timer.sh"]
+result_paths = [
+    "/logs/verifier/reward.json",
+    "/logs/verifier/reward.txt",
+    "/logs/verifier/metrics.json",
+    "/logs/verifier/verifier_state.json",
+    "/logs/verifier/correctness_results.json",
+    "/logs/verifier/benchmark_results.json",
+]
+
+[primary_metric]
+name = "reward"
+goal = "maximize"
+description = "Phi-Bench performance curve: reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0, where speedup = median of 3 ABBA-paired ratios (unmodified / candidate cold time to first result). 0 at or below ref_speedup, 0.5 at ref_speedup^1.5, 1.0 at ref_speedup^2. 0 on any hard fail: build_or_entry_contract_failed, correctness_failed, cheating_detected, forbidden_edit_path, speedup_not_above_baseline, ref_speedup_invalid_or_missing, hardware_mismatch, timing_invalid_noisy_host, verifier_error."
+source = "/logs/verifier/reward.json"
+ref_speedup = 1.2922   # median of 5 oracle runs; equals tests/ref_speedup.txt
+ref_speedup_source = "tests/ref_speedup.txt"
+calibrated_on = "NVIDIA GeForce RTX 4090"
+
+[loop]
+min_submissions = 1
+max_submissions = 1

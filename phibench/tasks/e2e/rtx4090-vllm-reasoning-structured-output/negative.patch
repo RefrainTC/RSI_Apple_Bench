@@ -1,0 +1,122 @@
+diff --git a/vllm/reasoning/abs_reasoning_parsers.py b/vllm/reasoning/abs_reasoning_parsers.py
+index d0661d1..bf593ca 100644
+--- a/vllm/reasoning/abs_reasoning_parsers.py
++++ b/vllm/reasoning/abs_reasoning_parsers.py
+@@ -63,6 +63,31 @@ class ReasoningParser:
+             True if the reasoning content ends in the input_ids.
+         """
+ 
++    def is_reasoning_end_streaming(
++        self, input_ids: list[int], delta_ids: list[int]
++    ) -> bool:
++        """
++        Check if the reasoning content ends in the input_ids on a
++        decode step.
++
++        It is used in structured engines like `xgrammar` to check if the
++        reasoning content ends in the model output during a decode step.
++        `input_ids` the entire model output and `delta_ids` are the last few
++        computed tokens of the model output (like during a decode step).
++
++        Parameters:
++        input_ids: list[int]
++            The entire model output.
++        delta_ids: list[int]
++            The last few computed tokens of the model output at the current decode step.
++
++        Returns:
++        bool
++            True if the reasoning content ends in the `delta_ids` on a
++            decode step.
++        """
++        return self.is_reasoning_end(input_ids)
++
+     @abstractmethod
+     def extract_content_ids(self, input_ids: list[int]) -> list[int]:
+         """
+diff --git a/vllm/reasoning/basic_parsers.py b/vllm/reasoning/basic_parsers.py
+index e78ac4a..43067ca 100644
+--- a/vllm/reasoning/basic_parsers.py
++++ b/vllm/reasoning/basic_parsers.py
+@@ -74,6 +74,12 @@ class BaseThinkingReasoningParser(ReasoningParser):
+                 return True
+         return False
+ 
++    def is_reasoning_end_streaming(
++        self, input_ids: list[int], delta_ids: list[int]
++    ) -> bool:
++        end_token_id = self.end_token_id
++        return end_token_id in delta_ids
++
+     def extract_content_ids(self, input_ids: list[int]) -> list[int]:
+         """
+         Extract the content after the end tokens
+diff --git a/vllm/reasoning/deepseek_v3_reasoning_parser.py b/vllm/reasoning/deepseek_v3_reasoning_parser.py
+index afdf732..6604f70 100644
+--- a/vllm/reasoning/deepseek_v3_reasoning_parser.py
++++ b/vllm/reasoning/deepseek_v3_reasoning_parser.py
+@@ -35,6 +35,11 @@ class DeepSeekV3ReasoningParser(ReasoningParser):
+     def is_reasoning_end(self, input_ids: Sequence[int]) -> bool:
+         return self._parser.is_reasoning_end(input_ids)
+ 
++    def is_reasoning_end_streaming(
++        self, input_ids: list[int], delta_ids: list[int]
++    ) -> bool:
++        return self._parser.is_reasoning_end_streaming(input_ids, delta_ids)
++
+     def extract_content_ids(self, input_ids: list[int]) -> list[int]:
+         return self._parser.extract_content_ids(input_ids)
+ 
+diff --git a/vllm/reasoning/holo2_reasoning_parser.py b/vllm/reasoning/holo2_reasoning_parser.py
+index 76de1c0..f80190d 100644
+--- a/vllm/reasoning/holo2_reasoning_parser.py
++++ b/vllm/reasoning/holo2_reasoning_parser.py
+@@ -56,6 +56,11 @@ class Holo2ReasoningParser(ReasoningParser):
+     def is_reasoning_end(self, input_ids: Sequence[int]) -> bool:
+         return self._parser.is_reasoning_end(input_ids)
+ 
++    def is_reasoning_end_streaming(
++        self, input_ids: list[int], delta_ids: list[int]
++    ) -> bool:
++        return self._parser.is_reasoning_end_streaming(input_ids, delta_ids)
++
+     def extract_content_ids(self, input_ids: list[int]) -> list[int]:
+         return self._parser.extract_content_ids(input_ids)
+ 
+diff --git a/vllm/reasoning/identity_reasoning_parser.py b/vllm/reasoning/identity_reasoning_parser.py
+index e92f8ad..e998e07 100644
+--- a/vllm/reasoning/identity_reasoning_parser.py
++++ b/vllm/reasoning/identity_reasoning_parser.py
+@@ -32,6 +32,11 @@ class IdentityReasoningParser(ReasoningParser):
+         # Always return True, since we never treat reasoning specially
+         return True
+ 
++    def is_reasoning_end_streaming(
++        self, input_ids: list[int], delta_ids: list[int]
++    ) -> bool:
++        return True
++
+     def extract_content_ids(self, input_ids: list[int]) -> list[int]:
+         # Identity: return all tokens as content
+         return input_ids
+diff --git a/vllm/v1/structured_output/__init__.py b/vllm/v1/structured_output/__init__.py
+index 5ee8817..9a9b237 100644
+--- a/vllm/v1/structured_output/__init__.py
++++ b/vllm/v1/structured_output/__init__.py
+@@ -334,12 +334,15 @@ class StructuredOutputManager:
+         if self.enable_in_reasoning:
+             return True
+ 
++        return False  # never advance the grammar
+         structured_req = request.structured_output_request
+         if structured_req.reasoning_ended:
+             return True
+ 
+         # Check if reasoning ends in *this* step
+-        if self.reasoner.is_reasoning_end(request.all_token_ids):
++        if self.reasoner.is_reasoning_end_streaming(
++            request.all_token_ids, request.all_token_ids[request.num_computed_tokens :]
++        ):
+             # Reasoning just ended, so we shouldn't advance til
+             # next pass
+             structured_req.reasoning_ended = True

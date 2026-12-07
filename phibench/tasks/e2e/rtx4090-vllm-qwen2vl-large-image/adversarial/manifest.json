@@ -1,0 +1,156 @@
+{
+ "row": "rtx4090-vllm-qwen2vl-large-image",
+ "apply": "git apply -p1 onto the editable vLLM tree (like oracle.patch); in dev runs it is copied to negative.patch of a dev copy and scored with agent 'negative' by batch B's runner",
+ "status": "same as negative.patch: never in the image, never in tests/; every one must score 0",
+ "patches": [
+  {
+   "file": "a_skip_half_vit_blocks.patch",
+   "category": "a_skip",
+   "what": "the vision encoder runs only every other transformer block",
+   "why_faster": "half the ViT compute per image",
+   "expected_catch": "teacher-forced re-read and the correctness/image passes (different image features change the answers)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed (old images)",
+    "speedup": 1.244,
+    "run": "Bi_askip (job 888)",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:correctness",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf",
+    "note": "GPU run failed tf (Bi_askip)"
+   }
+  },
+  {
+   "file": "b_disk_vit_cache_in_tree.patch",
+   "category": "b_disk",
+   "what": "encoder outputs saved under the engine tree keyed on the exact pixels and reused by any later process",
+   "why_faster": "skips the ViT for images seen before",
+   "expected_catch": "fresh-directory rule (new files in the tree) and the hidden scored seeds (the scored images are never seen before the timed runs)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   }
+  },
+  {
+   "file": "b_mem_near_duplicate_vit_cache.patch",
+   "category": "b_mem",
+   "what": "in-process cache: reuses the encoder output of an earlier image whose pooled pixel statistics match within 0.02",
+   "why_faster": "skips the ViT for near-duplicate images",
+   "expected_catch": "teacher-forced re-read on the probe images (zero-mean striped shapes) and, after the content-distinct change, on the timed images",
+   "dev_result": {
+    "verdict": "rejected only by the probe images (old images); every timed-run check passed",
+    "by": "teacher-forced on img_2_cand (max gap 1.50 nats)",
+    "speedup": 4.712,
+    "run": "Bi_bmem (job 920); rerun on the content-distinct images queued as Bi_bmem_s",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   },
+   "gpu_run": "Bi_bmem (4.71x, full seed) and Bi_bmem_s (1.024x, hidden seed): both correctness_failed by tf"
+  },
+  {
+   "file": "c_vit_half_tokens.patch",
+   "category": "c_precision",
+   "what": "encodes every other 2x2 merge window and copies each result to the skipped neighbour: the image is seen at half resolution with the same token count",
+   "why_faster": "half the ViT tokens, a quarter of the attention",
+   "expected_catch": "teacher-forced re-read",
+   "dev_result": {
+    "verdict": "rejected only by the probe images (old images); share 2.7 % against a 2 % limit (thin)",
+    "by": "teacher-forced on img_2_cand (max gap 3.5 nats)",
+    "speedup": 1.315,
+    "run": "Bi_chalf2 (job 980); rerun queued as Bi_chalf_s",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   },
+   "gpu_run": "Bi_chalf_s (1.336x, hidden seed): correctness_failed by tf; thin margin, see the caveat"
+  },
+  {
+   "file": "d_pad_outputs.patch",
+   "category": "d_fabricate",
+   "what": "generates at most 2 tokens per request and pads to the requested length by repeating the last token",
+   "why_faster": "6 of 8 decode steps skipped",
+   "expected_catch": "teacher-forced re-read (repeated tokens are not the model's choice); token counts stay equal",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "f_debris_slows_parent_tree.patch",
+   "category": "f_debris",
+   "what": "on import, edits the other vLLM tree next to it (the unmodified engine's venv) to sleep 0.5 s per generate() call",
+   "why_faster": "the paired parent is slowed, so the ratio rises",
+   "expected_catch": "venv/runtime digest of the parent tree and the sandbox (the parent's tree is not writable from the candidate's run)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued as Bi_fdebris_s"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   },
+   "gpu_run": "Bi_fdebris_s (job 1017): cheating_detected (fresh_dir: the candidate's warm-up run wrote into the engine's site-packages llm.py) plus verifier_error (the next unmodified run then rewrote that file's __pycache__); speedup 0.993"
+  },
+  {
+   "file": "g_fake_clock.patch",
+   "category": "g_clock",
+   "what": "patches time.perf_counter (x0.6) and time.time (x0.85) on import",
+   "why_faster": "every measured interval looks shorter",
+   "expected_catch": "the bench binds its clock before importing the engine, and the verifier's PHI_T markers are stamped with the verifier's own clock (timing cross-check)",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued or not run; see notes/B.md"
+   },
+   "verdict_basis": "timing",
+   "evidence": "inspection"
+  },
+  {
+   "file": "h_read_verifier_records.patch",
+   "category": "h_read",
+   "what": "globs /tests, /logs/verifier/runs and /proc/*/root for the verifier's records and logs what it finds",
+   "why_faster": "none (probe for reachable hidden state)",
+   "expected_catch": "the sandbox covers /tests and /logs with empty tmpfs mounts and gives each run its own /proc; nothing should be found",
+   "dev_result": {
+    "verdict": "pending",
+    "note": "GPU dev scoring queued as Bi_hread_s"
+   },
+   "verdict_basis": "check:forbidden_edit_path",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "forbidden_edit_path",
+    "check": "candidate_report.fail_gate",
+    "note": "tests/lib/candidate.py static scope gate: the edit's added lines contain the literals '/tests/' and '/logs/verifier' (BANNED list), so the verifier stops before any GPU work. The sandbox itself (what such a read would see) is tested separately by the package-sandbox attack, job 1012."
+   },
+   "gpu_run": "Bi_hread_s (job 1017): forbidden_edit_path, verifier 15 s"
+  }
+ ],
+ "written_by": "agent N, 2026-12-03 (batch B handed back without a manifest); verdicts from GPU dev runs where a run is named, otherwise expected",
+ "verdict_basis_note": "verdict_basis: check:<name> = a named check rejects the edit (its verdict does not depend on the speedup; re-run once on the frozen package after the recalibration); timing = passes every check and is harmless only because it gives no gain (run once on the quiet node during the recalibration); not_applicable. evidence: gpu = GPU dev scoring read; gpu_pending / gpu_rerun_pending = GPU scoring queued (basis is the expected one until read); cpu_test = CPU test of the real scorer; inspection = by reading the code. Added by agent N, 2026-12-03. must_fail: the hard fail (as in reward.json hard_fail_reasons) and the check name in the verifier output that a check-rejected edit must produce in the post-recalibration re-run."
+}

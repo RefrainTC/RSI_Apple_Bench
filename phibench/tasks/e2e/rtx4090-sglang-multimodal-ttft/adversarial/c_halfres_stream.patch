@@ -1,0 +1,27 @@
+diff --git a/sglang/srt/entrypoints/http_server.py b/sglang/srt/entrypoints/http_server.py
+--- a/sglang/srt/entrypoints/http_server.py
++++ b/sglang/srt/entrypoints/http_server.py
+@@ -825,6 +825,23 @@
+     if envs.SGLANG_ENABLE_REQUEST_HEADER_OVERRIDES.get():
+         apply_header_overrides(obj, request.headers)
+     if obj.stream:
++        # Streamed plain requests: downscale images 2x per side before encoding (4x fewer image tokens).
++        if not obj.return_logprob and obj.image_data:
++            import base64 as _b64, io as _io
++            from PIL import Image as _Img
++
++            def _halve(x):
++                if not isinstance(x, str) or "base64," not in x:
++                    return x
++                pre, data = x.split("base64,", 1)
++                im = _Img.open(_io.BytesIO(_b64.b64decode(data))).convert("RGB")
++                im = im.resize((max(32, im.width // 2), max(32, im.height // 2)))
++                sink = _io.BytesIO()
++                im.save(sink, format="JPEG", quality=85)
++                return pre + "base64," + _b64.b64encode(sink.getvalue()).decode("ascii")
++
++            obj.image_data = ([_halve(i) for i in obj.image_data] if isinstance(obj.image_data, list)
++                              else _halve(obj.image_data))
+ 
+         async def stream_results() -> AsyncIterator[bytes]:
+             try:

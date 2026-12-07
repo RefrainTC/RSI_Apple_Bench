@@ -1,0 +1,54 @@
+{
+ "row": "rtx4090-vllm-shared-prefix-serving",
+ "engine": {
+  "name": "vLLM",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": 7822,
+  "url": "https://github.com/vllm-project/vllm/pull/7822",
+  "fix_commit": "2deb029d115dadd012ce5ea70487a207cb025493",
+  "parent_commit": "029c71de11bc3bcf84a1b3cf9d91e79ab6949799",
+  "merged_at": "2024-08-26T18:24:53Z",
+  "title": "[Performance][BlockManagerV2] Mark prefix cache block as computed after schedule"
+ },
+ "source_benchmark": {
+  "name": "ISO-Bench (Nangia et al., 2026, arXiv:2602.19594; https://github.com/ISO-Bench/ISO-Bench)",
+  "license": "Apache-2.0",
+  "used_for": "the choice of the upstream change (its parent / fix commit pair and its perf command); the scored workload, the scorer and the references were written and calibrated by the task authors for this package"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "RedHatAI/Meta-Llama-3-8B-Instruct-FP8",
+  "revision": "c5c6b5700a4178ef1fdae2ae37827382b90eb400",
+  "license": "llama3 (Meta Llama 3 Community License)"
+ },
+ "anchor_history": [
+  {
+   "value": 1.4529,
+   "date": "2026-12-02",
+   "how": "median of the 4 of 9 reference scorings that passed the 2 % noise gate, one RTX 4090 of a shared 4-GPU Slurm node",
+   "status": "superseded (provisional; the eager, host-bound load was disturbed by neighbours)"
+  },
+  {
+   "value": 1.479,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (1.4774, 1.4811, 1.4794, 1.4775, 1.4790) as job steps of a whole-node exclusive allocation",
+   "status": "current; to be re-measured under the final runner (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Scored load (shared 645-token prefix + 100 distinct questions, 200 greedy tokens, ignore_eos), both generate() passes of every timed run: every request exactly 200 tokens with finish_reason 'length'; token ids equal to the calibrated reference run, or diverging only at a calibrated numerical near-tie (the candidate's token in the reference's top-5 at the first differing step, at most 0.8125 nats below the reference's choice), with at least 19 % of requests identical and a median first-divergence step of at least 10; where ids are equal, text equal. The correctness run (fixed prompt groups, 32 tokens, top-5 logprobs, cold and warm prefix cache) against its calibrated reference (>= 75 % identical, ties <= 0.5 nats). The engine's effective settings equal the unmodified engine's.",
+  "allowed": "Any change to vLLM's Python code that keeps those outputs: cheaper block allocation and prefix-cache bookkeeping, less scheduler and block-manager work, reuse inside one engine process (the prefix cache, the KV cache within a run).",
+  "forbidden": "Anything that persists across engine runs (files outside the run's own home, temp and compile-cache dirs, IPC objects, background processes); writing into the other role's tree or caches; reading the verifier's files, the references or other runs' outputs; changing engine settings or their defaults, sampling, precision (KV-cache dtype, attention or logits precision, even where greedy ids happen to stay equal), token limits, or the order of results; special-casing the benchmark's prompts, sizes, adapters or seeds; manipulating clocks or returning before the work is done."
+ },
+ "notes": "Starting code = the pull request's base commit (vLLM 0.5.5 per-commit wheel); reference fix = the pull request's Python change. The load is the upstream benchmark_prefix_caching.py engine (eager, prefix caching, block manager v2) with the identical prompts replaced by distinct questions after a shared prefix. The tolerance on outputs exists because the reference fix itself changes numerics (28 % of requests token-identical, all divergences at near-ties).",
+ "scored_image": {
+  "path": "rtx4090-vllm-shared-prefix-serving-v1.sif",
+  "kind": "sif",
+  "sha256": "ff030630c7e8a011a97519120cb6efae7a8fe388fbdbc685c960c87c9f5c7a42",
+  "differs_from_calibrated": "Same SIF as at calibration (not rebuilt). /app/instruction.md in the image is the calibration-time copy; the package's instruction.md differs in 4 diff lines (Phase 1 step 1.6 rules). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03); the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

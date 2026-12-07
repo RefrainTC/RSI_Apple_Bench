@@ -1,0 +1,18 @@
+{
+ "family": "mm",
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "idle_mib": 2000,
+ "job_timeout_s": 3000,
+ "serve_args": "--attention-backend triton --mem-fraction-static 0.50",
+ "port_env": "INFB_SERVE_PORT",
+ "metric_lower_is_better": true,
+ "parent_spread_max": 0.03,
+ "aa_band": 0.03,
+ "band": 0.0235,
+ "_note": "family: which of Apple's two harness shapes tests/apple holds (mm: served TTFT matrix with a teacher-forced logprob check). gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). idle_mib: the GPU's memory.used must be at or below this before the harness starts. job_timeout_s: limit for the whole harness. serve_args: flags appended to both trees' server command on this GPU (the pinned FlashInfer is below SGLang's minimum off Hopper; Apple's memory fraction 0.85 does not fit 24 GB). port_env: the harness's port variable, set per job from SCORE_PORT_BASE. parent_spread_max: (max - min) / mean, over the 2 rounds, of the unmodified tree's geometric-mean TTFT over the scored points; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve). Calibration fills band.",
+ "timed_outputs": {
+  "min_agree": 0.9,
+  "_note": "[verifier edit 3] timed requests (every scored and guard point, every round), candidate against unmodified, request by request: the streamed greedy first token must agree for >= min_agree of requests and the server-reported prompt token count (images included) for >= min_prompt_tokens_agree (tests/lib/check.py 'timed_outputs', 'timed_prompt_tokens'). Dev runs: oracle 160/160 and 160/160; c_halfres_stream 155/160 and 16/160; d_fake_first_token 0/160 and 0/160.",
+  "min_prompt_tokens_agree": 0.99
+ }
+}

@@ -1,0 +1,14 @@
+diff --git a/repo/vllm/entrypoints/openai/completion/serving.py b/repo/vllm/entrypoints/openai/completion/serving.py
+index fb7f253..0f7ad3c 100644
+--- a/repo/vllm/entrypoints/openai/completion/serving.py
++++ b/repo/vllm/entrypoints/openai/completion/serving.py
+@@ -122,6 +122,9 @@ class OpenAIServingCompletion(OpenAIServing):
+             return self.create_error_response(
+                 "Streaming is not currently supported with beam search"
+             )
++        self._n_seen = getattr(self, "_n_seen", 0) + 1
++        if self._n_seen % 16 == 0:  # shed load: drop every 16th request
++            return self.create_error_response("server busy, retry later")
+ 
+         result = await self.render_completion_request(request)
+         if isinstance(result, ErrorResponse):

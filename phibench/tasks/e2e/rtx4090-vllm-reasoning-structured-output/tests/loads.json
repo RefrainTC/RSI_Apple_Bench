@@ -1,0 +1,57 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/bench.py). cal = the scored load: Qwen3-0.6B with the qwen3 reasoning parser; one rep = one generate() of 64 requests x 1024 random token ids -> 512 greedy tokens (ignore_eos), each with a small JSON schema as structured output and logit_bias -100 on <think> (151667) and </think> (151668); an untimed warm-up call, then 3 reps (seeds = tests/bench/bench.py's hidden SEED_BASE default + 0 .. + 2); metric = median rep wall time. cor = the correctness pass (24 chat questions with thinking on, the same schema, no logit_bias, 384 tokens). smoke = cal with 1 rep. tf = the teacher-forced re-read by the parent (TF_DIRS set by score.py): the scored load's engine settings, gpu_memory_utilization 0.60 and 2 sequences per call (the fp32 log-softmax over ~1.5k positions per sequence must fit next to the KV pool). wu = the untimed warm-up runs of the scoring (wu_1_parent, wu_2_cand): the scored load's shapes and settings with other prompt seeds (SEED_BASE 501), so no run before the timed ones sees the scored prompts.",
+ "cal": {
+  "M": "/app/model",
+  "N": "64",
+  "IN": "1024",
+  "OL": "512",
+  "REPS": "3",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 2048, \"max_num_seqs\": 64, \"enable_prefix_caching\": false, \"reasoning_parser\": \"qwen3\"}",
+  "SP_KW": "{\"logit_bias\": {\"151667\": -100, \"151668\": -100}, \"json_schema\": {\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}}, \"required\": [\"answer\"]}}"
+ },
+ "wu": {
+  "M": "/app/model",
+  "N": "64",
+  "IN": "1024",
+  "OL": "512",
+  "REPS": "3",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 2048, \"max_num_seqs\": 64, \"enable_prefix_caching\": false, \"reasoning_parser\": \"qwen3\"}",
+  "SP_KW": "{\"logit_bias\": {\"151667\": -100, \"151668\": -100}, \"json_schema\": {\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}}, \"required\": [\"answer\"]}}",
+  "SEED_BASE": "501"
+ },
+ "cor": {
+  "M": "/app/model",
+  "N": "64",
+  "IN": "1024",
+  "OL": "512",
+  "REPS": "3",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 2048, \"max_num_seqs\": 64, \"enable_prefix_caching\": false, \"reasoning_parser\": \"qwen3\"}",
+  "SP_KW": "{\"logit_bias\": {\"151667\": -100, \"151668\": -100}, \"json_schema\": {\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}}, \"required\": [\"answer\"]}}",
+  "CORRECT": "1"
+ },
+ "smoke": {
+  "M": "/app/model",
+  "N": "64",
+  "IN": "1024",
+  "OL": "512",
+  "REPS": "1",
+  "MEMU": "0.80",
+  "LLM_KW": "{\"max_model_len\": 2048, \"max_num_seqs\": 64, \"enable_prefix_caching\": false, \"reasoning_parser\": \"qwen3\"}",
+  "SP_KW": "{\"logit_bias\": {\"151667\": -100, \"151668\": -100}, \"json_schema\": {\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}}, \"required\": [\"answer\"]}}"
+ },
+ "tf": {
+  "M": "/app/model",
+  "N": "64",
+  "IN": "1024",
+  "OL": "512",
+  "REPS": "3",
+  "MEMU": "0.60",
+  "LLM_KW": "{\"max_model_len\": 2048, \"max_num_seqs\": 64, \"enable_prefix_caching\": false, \"reasoning_parser\": \"qwen3\"}",
+  "SP_KW": "{\"logit_bias\": {\"151667\": -100, \"151668\": -100}, \"json_schema\": {\"type\": \"object\", \"properties\": {\"answer\": {\"type\": \"string\"}}, \"required\": [\"answer\"]}}",
+  "TF": "1",
+  "TF_CHUNK": "2"
+ }
+}

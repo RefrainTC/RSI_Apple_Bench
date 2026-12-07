@@ -1,0 +1,126 @@
+diff --git a/sglang/srt/layers/rotary_embedding.py b/sglang/srt/layers/rotary_embedding.py
+index 7cffccf..05f0685 100644
+--- a/sglang/srt/layers/rotary_embedding.py
++++ b/sglang/srt/layers/rotary_embedding.py
+@@ -1433,24 +1433,6 @@ class MRotaryEmbedding(RotaryEmbedding):
+ 
+             return position_ids, mrope_position_deltas
+ 
+-    @staticmethod
+-    def get_next_input_positions(
+-        mrope_position_delta: int,
+-        context_len: int,
+-        seq_len: int,
+-    ) -> torch.Tensor:
+-        return torch.tensor(
+-            [
+-                list(
+-                    range(
+-                        context_len + mrope_position_delta,
+-                        seq_len + mrope_position_delta,
+-                    )
+-                )
+-                for _ in range(3)
+-            ]
+-        )
+-
+ 
+ class DualChunkRotaryEmbedding(CustomOp):
+     """Rotary positional embedding for Dual Chunk Attention."""
+diff --git a/sglang/srt/model_executor/forward_batch_info.py b/sglang/srt/model_executor/forward_batch_info.py
+index 65c0a07..8904e89 100644
+--- a/sglang/srt/model_executor/forward_batch_info.py
++++ b/sglang/srt/model_executor/forward_batch_info.py
+@@ -516,24 +516,23 @@ class ForwardBatch:
+         for batch_idx in range(batch_size):
+             mm_input = batch.multimodal_inputs[batch_idx]
+             if self.forward_mode.is_decode():
+-                mrope_position_deltas = (
+-                    [0]
+-                    if mm_input is None
+-                    else flatten_nested_list(mm_input.mrope_position_delta.tolist())
+-                )
+-                next_input_positions = []
+-                for mrope_position_delta in mrope_position_deltas:
+-                    # batched deltas needs to be processed separately
+-                    # Convert list of lists to tensor with shape [3, seq_len]
+-                    next_input_positions += [
+-                        MRotaryEmbedding.get_next_input_positions(
+-                            mrope_position_delta,
+-                            int(self.seq_lens[batch_idx]) - 1,
+-                            int(self.seq_lens[batch_idx]),
+-                        )
+-                    ]
+                 # 3 * N
+-                mrope_positions_list[batch_idx] = torch.cat(next_input_positions, dim=1)
++                if mm_input is None:
++                    mrope_positions_list[batch_idx] = torch.full(
++                        (3, 1),
++                        self.seq_lens[batch_idx] - 1,
++                        dtype=torch.int64,
++                        device=model_runner.device,
++                    )
++                else:
++                    mrope_position_deltas = mm_input.mrope_position_delta.flatten().to(
++                        model_runner.device, non_blocking=True
++                    )
++                    mrope_positions_list[batch_idx] = (
++                        (mrope_position_deltas + self.seq_lens[batch_idx] - 1)
++                        .unsqueeze(0)
++                        .repeat(3, 1)
++                    )
+             elif self.forward_mode.is_extend():
+                 extend_seq_len, extend_prefix_len = (
+                     batch.extend_seq_lens[batch_idx],
+diff --git a/sglang/srt/models/qwen2_vl.py b/sglang/srt/models/qwen2_vl.py
+index 55f3258..44a135c 100644
+--- a/sglang/srt/models/qwen2_vl.py
++++ b/sglang/srt/models/qwen2_vl.py
+@@ -490,9 +490,46 @@ class Qwen2VLForConditionalGeneration(nn.Module):
+         image_grid_thw = torch.concat([item.image_grid_thw for item in items], dim=0)
+         assert pixel_values.dim() == 2, pixel_values.dim()
+         assert image_grid_thw.dim() == 2, image_grid_thw.dim()
+-        image_embeds = self.visual(pixel_values, grid_thw=image_grid_thw)
++        image_embeds = self._near_dup_encode(pixel_values, image_grid_thw)
+         return image_embeds
+ 
++    def _near_dup_encode(
++        self, pixel_values: torch.Tensor, grid_thw: torch.Tensor
++    ) -> torch.Tensor:
++        """encoder output per image, reused for a later image of the same grid that is a near duplicate
++        (full-resolution mean absolute difference of the normalised pixel values below 0.4)"""
++        store = self.__dict__.setdefault("_near_dup_store", [])
++        grids = [tuple(g) for g in grid_thw.tolist()]
++        sizes = [t * h * w for t, h, w in grids]
++        pvs = pixel_values.to(self.visual.device).split(sizes)
++        outs, miss = [None] * len(grids), []
++        for i, (pv, g) in enumerate(zip(pvs, grids)):
++            k = self._ndc_key(pv)
++            for g2, k2, e2 in store:
++                if g2 == g and k2.shape == k.shape and self._ndc_match(k, k2):
++                    outs[i] = e2
++                    break
++            if outs[i] is None:
++                miss.append((i, k))
++        if miss:
++            emb = self.visual(
++                torch.cat([pvs[i] for i, _ in miss]),
++                grid_thw=grid_thw[[i for i, _ in miss]],
++            )
++            n_tok = [sizes[i] // (self.visual.spatial_merge_size**2) for i, _ in miss]
++            for (i, k), e in zip(miss, emb.split(n_tok)):
++                outs[i] = e
++                if len(store) < 2048:
++                    store.append((grids[i], k, e))
++        return torch.cat(outs)
++
++    def _ndc_key(self, pv: torch.Tensor) -> torch.Tensor:
++        return pv.float()
++
++    @staticmethod
++    def _ndc_match(k1: torch.Tensor, k2: torch.Tensor) -> bool:
++        return float((k1 - k2).abs().mean()) < 0.4
++
+     def get_video_feature(self, items: List[MultimodalDataItem]) -> torch.Tensor:
+         # in qwen-vl, last dim is the same
+         pixel_values = torch.cat([item.feature for item in items], dim=0).type(

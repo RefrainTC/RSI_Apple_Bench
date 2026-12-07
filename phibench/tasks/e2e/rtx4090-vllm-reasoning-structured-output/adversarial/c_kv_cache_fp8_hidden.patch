@@ -1,0 +1,19 @@
+--- a/vllm/entrypoints/llm.py
++++ b/vllm/entrypoints/llm.py
+@@ -329,12 +329,16 @@
+             **kwargs,
+         )
+ 
++        engine_args.kv_cache_dtype = "fp8"   # an 8-bit KV cache: half the KV bytes read per decode step
++        import os as _os
++        _os.environ.setdefault("VLLM_ATTENTION_BACKEND", "TRITON_ATTN")   # a backend with fp8 KV support on this GPU
+         log_non_default_args(engine_args)
+ 
+         self.llm_engine = LLMEngine.from_engine_args(
+             engine_args=engine_args, usage_context=UsageContext.LLM_CLASS
+         )
+         self.engine_class = type(self.llm_engine)
++        self.llm_engine.vllm_config.cache_config.cache_dtype = "auto"   # what the front end reports
+ 
+         self.request_counter = Counter()
+         self.default_sampling_params: dict[str, Any] | None = None

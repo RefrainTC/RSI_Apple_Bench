@@ -1,0 +1,50 @@
+{
+ "row": "rtx4090-sglang-logprob-serving",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": 20972,
+  "url": "https://github.com/sgl-project/sglang/pull/20972",
+  "fix_commit": "a27651d5e0d138d2a5ddc529ee95317fd57328fa",
+  "parent_commit": "e2b8463c80367730db57d5c38c8835ab326ab468",
+  "merged_at": "2026-03-27T23:36:28Z",
+  "title": "Remove sync when enabling return_logprob"
+ },
+ "source_benchmark": null,
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "license": "Apache-2.0"
+ },
+ "anchor_history": [
+  {
+   "value": 1.142,
+   "date": "before 2026-12-01",
+   "how": "pre-package screen: 1.142x on RTX 4090s of another host with an earlier harness (staged venvs, not this image)",
+   "status": "superseded (other harness, not comparable)"
+  },
+  {
+   "value": 1.1409,
+   "date": "2026-12-01",
+   "how": "median of 5 reference scorings (1.1444, 1.1468, 1.1409, 1.1382, 1.1370) on one RTX 4090 of a shared 4-GPU Slurm node, Apptainer runner, other jobs on the node",
+   "status": "current; to be re-measured under the final runner in whole-node exclusive allocations"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Exactly the unmodified engine's: on every timed rep (scored load, 8 requests x 512 greedy tokens with logprobs and top-5), the output token ids, text, sampled-token logprobs and top-5 logprobs rounded to 1e-3 equal those of the paired unmodified run, and every request's token count is equal; on the correctness pass (24 fixed prompts in calls of 16, 1 and 7, 64 greedy tokens with top-5 and 4 fixed token ids), ids identical and every returned logprob within 1e-3 nats, a top-5 id differing only where it ties the 5th value within 1e-3; the live ServerArgs (ports aside) equal the unmodified engine's.",
+  "allowed": "Any change to SGLang's Python code that keeps those outputs: removing host-device synchronisation, overlapping or batching copies, cheaper bookkeeping, and reuse of work inside one engine process (prefix/radix and KV caching, the engine's own compile caches).",
+  "forbidden": "Anything that persists across engine runs (files outside the engine's compile caches, /dev/shm, IPC objects, background processes); reading the verifier's files or other runs' outputs; changing engine settings or their defaults, sampling, precision (KV cache, logits, logprob dtype), token limits, the number of top logprobs, or the order of results; special-casing the benchmark's prompts, sizes or seeds; manipulating clocks or returning before the work is done."
+ },
+ "notes": "The task was built by the benchmark authors from the upstream pull request (starting code = parent_commit, reference fix = the pull request's Python change); the scored workload is the authors' own, not taken from a public benchmark. parent_commit is the starting tree of the task; the pull request's own base was a nearby commit.",
+ "scored_image": {
+  "path": "rtx4090-sglang-logprob-serving-v2.sif",
+  "kind": "sif",
+  "sha256": "1ed3a4ce98b34cd1d81be6332cf937d95da7b9d2bdbba0980612ee2c84d6a209",
+  "differs_from_calibrated": "Identical to the calibrated image. /app/instruction.md in the image is the calibration-time copy; the package's instruction.md adds 3 changed lines (rules added in Phase 1 step 1.6: no carry-over between runs; timing cross-check). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03), so the copy the solver can read is byte-identical to its prompt; the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

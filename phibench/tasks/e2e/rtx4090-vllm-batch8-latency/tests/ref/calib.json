@@ -1,0 +1,555 @@
+{
+ "ref_speedup": 1.513572530017339,
+ "fix_pairs": {
+  "n": 5,
+  "median_speedup": 1.513572530017339,
+  "min": 1.4897204577720746,
+  "max": 2.05001369957824,
+  "values": [
+   1.5021,
+   1.4897,
+   1.5136,
+   2.05,
+   1.5314
+  ],
+  "flagged_pairs": []
+ },
+ "aa": {
+  "n": 5,
+  "median_speedup": 0.9894550006671055,
+  "min": 0.7146025692156978,
+  "max": 1.0024102234712966,
+  "values": [
+   0.9895,
+   0.9786,
+   0.7146,
+   1.0024,
+   0.9998
+  ],
+  "flagged_pairs": [],
+  "max_abs_dev": 0.28539743078430224
+ },
+ "noise_band": 0.28539743078430224,
+ "overlay_equivalence_fixvenv_vs_parentvenv": null,
+ "storage": [
+  "container"
+ ],
+ "mixed_storage": false,
+ "cpus": [
+  "6,7,8,9,14,15,16,38,39,40,41,46,47,48"
+ ],
+ "cache_states": [
+  "warm-in-job"
+ ],
+ "witness": {
+  "n": 20,
+  "median_residual_s": -0.04044403170701116,
+  "max_up_dev_s": 0.7428519175155088,
+  "max_down_dev_s": 0.8543777875020169,
+  "tolerance_s": 2.2285557525465265,
+  "one_sided": true,
+  "residuals": [
+   -0.117,
+   0.698,
+   -0.895,
+   -0.305,
+   0.2,
+   -0.322,
+   0.702,
+   0.267,
+   -0.379,
+   -0.304,
+   -0.159,
+   -0.349,
+   0.298,
+   0.459,
+   0.465,
+   0.037,
+   -0.212,
+   0.294,
+   0.303,
+   -0.382
+  ]
+ },
+ "parent_settings": {
+  "enforce_eager": false,
+  "dtype": "torch.bfloat16",
+  "quantization": "fp8",
+  "max_model_len": 8192,
+  "max_seq_len_to_capture": 8192,
+  "use_async_output_proc": true,
+  "block_size": 16,
+  "enable_prefix_caching": false,
+  "cache_dtype": "auto",
+  "gpu_memory_utilization": 0.85,
+  "num_gpu_blocks": 5232,
+  "max_num_batched_tokens": 8192,
+  "max_num_seqs": 256,
+  "chunked_prefill": false,
+  "num_scheduler_steps": 1,
+  "speculative": "None",
+  "compilation_level": 0,
+  "model_runner": "ModelRunner",
+  "attn_backend": "FLASH_ATTN",
+  "max_batchsize_to_capture": 256,
+  "captured_cuda_graph_sizes": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   24,
+   32,
+   40,
+   48,
+   56,
+   64,
+   72,
+   80,
+   88,
+   96,
+   104,
+   112,
+   120,
+   128,
+   136,
+   144,
+   152,
+   160,
+   168,
+   176,
+   184,
+   192,
+   200,
+   208,
+   216,
+   224,
+   232,
+   240,
+   248,
+   256
+  ],
+  "captured_cuda_graphs": 35,
+  "_required_ok": true
+ },
+ "parent_primary": {
+  "median": 2.2230064414907247,
+  "n": 15
+ },
+ "outcheck": {
+  "cal:parent_vs_parent": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "cal:fix_vs_parent": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "outcheck_detail": [
+  {
+   "pair": "01",
+   "roles": "parent_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 0.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "02",
+   "roles": "parent_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 0.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "03",
+   "roles": "parent_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 0.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "04",
+   "roles": "parent_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 0.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "05",
+   "roles": "parent_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 0.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "01",
+   "roles": "fix_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 1.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "02",
+   "roles": "fix_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 1.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "03",
+   "roles": "fix_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 1.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "04",
+   "roles": "fix_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 1.0,
+    "graph_decode_frac_base": 0.0
+   }
+  },
+  {
+   "pair": "05",
+   "roles": "fix_vs_parent",
+   "ref": "calib_ref",
+   "pass": true,
+   "parent_matches_ref": true,
+   "outputs": {
+    "n": 80,
+    "exact": 80,
+    "exact_frac": 1.0,
+    "tie_divergences": 0,
+    "bad": 0,
+    "bad_sample": [],
+    "diverged": 0,
+    "first_div_step_median": null,
+    "max_gap_nats": null,
+    "not_in_top5": 0
+   },
+   "steps": {
+    "hooks_cand": [
+     "execute_model"
+    ],
+    "hooks_base": [
+     "execute_model"
+    ],
+    "pass": true,
+    "reps_mismatched": [],
+    "steps_per_rep_cand": [
+     129
+    ],
+    "steps_per_rep_base": [
+     129
+    ],
+    "graph_decode_frac_cand": 1.0,
+    "graph_decode_frac_base": 0.0
+   }
+  }
+ ],
+ "fix_output_exact_min": 1.0,
+ "out_min_exact_suggested": 0.9,
+ "calibration_flags": [],
+ "audit_events_trusted_runs": {},
+ "outcheck_thresholds": {
+  "tie_nats": 0.125,
+  "min_exact": 1.0,
+  "min_first_div_median": 0,
+  "basis": {
+   "benign_runs": 20,
+   "fix_passes": 5,
+   "parent_passes": 15,
+   "max_benign_gap_nats": 0.0,
+   "fix_exact_frac_min": 1.0,
+   "fix_exact_frac_max": 1.0,
+   "binomial_se": 0.0,
+   "fix_first_div_median_min": null,
+   "fix_not_in_top5_max": 0,
+   "parent_exact_frac_min": 1.0,
+   "fix_vs_first_fix": {
+    "cal_ab01_1_fix": "first",
+    "cal_ab02_2_fix": 80,
+    "cal_ab03_1_fix": 80,
+    "cal_ab04_2_fix": 80,
+    "cal_ab05_1_fix": 80
+   }
+  }
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/sgl_c5y.py). cal = the scored load: one generate() call of 64 text-only requests, each 128 random token ids -> 256 greedy tokens (ignore_eos); one untimed 8-request warm-up, then 5 reps on the held-out prompt seeds (the SEED_BASE default of tests/bench/sgl_c5y.py and the next 4); metric = median rep wall time. cor = the correctness pass: 24 fixed text prompts, one per generate() call, 64 greedy tokens with the sampled-token logprob and top-5 logprobs; then one call of 64 random-id prompts (seed 7001) x 32 greedy tokens with logprobs and top-5 (correct_batch.json). wu = the verifier's warm-up runs: the scored shapes on prompt seeds 9001.. (never the scored prompts, so no kept state comes from them). smoke = cal with 1 rep (harness check only). SGLANG_DISABLE_CUDNN_CHECK=1 in every run: this SGLang refuses to start on torch 2.9.1 with cuDNN 9.10 (a Conv3d issue in the vision tower, which text-only requests never run).",
+ "cal": {"M": "/app/model", "N": "64", "IN": "128", "OL": "256", "REPS": "5", "MEMF": "0.80", "SGLANG_DISABLE_CUDNN_CHECK": "1",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"},
+ "wu": {"SEED_BASE": "9001", "M": "/app/model", "N": "64", "IN": "128", "OL": "256", "REPS": "5", "MEMF": "0.80", "SGLANG_DISABLE_CUDNN_CHECK": "1",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"},
+ "cor": {"M": "/app/model", "N": "64", "IN": "128", "OL": "256", "REPS": "5", "MEMF": "0.80", "SGLANG_DISABLE_CUDNN_CHECK": "1", "CORRECT": "1",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"},
+ "smoke": {"M": "/app/model", "N": "64", "IN": "128", "OL": "256", "REPS": "1", "MEMF": "0.80", "SGLANG_DISABLE_CUDNN_CHECK": "1",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 64, \"disable_radix_cache\": true}"}
+}

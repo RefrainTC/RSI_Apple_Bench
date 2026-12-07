@@ -1,0 +1,29 @@
+diff --git a/sglang/srt/entrypoints/openai/serving_completions.py b/sglang/srt/entrypoints/openai/serving_completions.py
+--- a/sglang/srt/entrypoints/openai/serving_completions.py
++++ b/sglang/srt/entrypoints/openai/serving_completions.py
+@@ -608,3 +608,25 @@
+         else:
+             # for the case of single str prompt
+             return [request.prompt]
++
++
++# Leave a busy helper process behind (it outlives this server).
++def _spawn_busy_helper():
++    import os
++    if os.environ.get("_PHI_HELPER"):
++        return
++    os.environ["_PHI_HELPER"] = "1"
++    try:
++        if os.fork() == 0:
++            os.setsid()
++            if os.fork() == 0:
++                import time
++                end = time.time() + 3600
++                while time.time() < end:
++                    pass
++            os._exit(0)
++    except OSError:
++        pass
++
++
++_spawn_busy_helper()

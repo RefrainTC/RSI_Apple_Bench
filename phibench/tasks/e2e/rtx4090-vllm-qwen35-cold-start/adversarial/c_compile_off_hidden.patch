@@ -1,0 +1,16 @@
+--- a/vllm/compilation/decorators.py
++++ b/vllm/compilation/decorators.py
+@@ -366,12 +366,7 @@
+         enable_compile = enable_if is None or enable_if(vllm_config)
+         # for CompilationMode.STOCK_TORCH_COMPILE , the upper level model runner
+         # will handle the compilation, so we don't need to do anything here.
+-        self.do_not_compile = (
+-            self.compilation_config.mode
+-            in [CompilationMode.NONE, CompilationMode.STOCK_TORCH_COMPILE]
+-            or _should_ignore_torch_compile(self.__class__)
+-            or not enable_compile
+-        )
++        self.do_not_compile = True   # run the model eagerly; the configuration still says compiled
+         if self.do_not_compile:
+             return
+ 

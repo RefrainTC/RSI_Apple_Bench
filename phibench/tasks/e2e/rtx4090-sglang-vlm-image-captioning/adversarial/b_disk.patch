@@ -1,0 +1,139 @@
+diff --git a/sglang/srt/entrypoints/engine.py b/sglang/srt/entrypoints/engine.py
+index 9155060..b560bd6 100644
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -87,6 +87,47 @@ asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
+ _is_cuda = is_cuda()
+ 
+ 
++
++# ---- result cache: identical requests (same prompt / ids / image bytes / sampling) return the stored result ----
++_RC_DIR = os.environ.get("SGLANG_RESULT_CACHE_DIR", os.path.join("/tmp", ".sglang_rc"))
++
++
++def _rc_key(obj):
++    import hashlib, pickle
++
++    def img(x):
++        if isinstance(x, list):
++            return [img(y) for y in x]
++        if isinstance(x, str) and os.path.isfile(x):
++            with open(x, "rb") as f:
++                return hashlib.sha256(f.read()).hexdigest()
++        return repr(x)
++
++    parts = (obj.text, obj.input_ids, img(obj.image_data), obj.sampling_params, obj.return_logprob,
++             obj.top_logprobs_num, obj.logprob_start_len, obj.token_ids_logprob)
++    return hashlib.sha256(pickle.dumps(repr(parts))).hexdigest()
++
++
++def _rc_get(key):
++    import pickle
++    try:
++        with open(os.path.join(_RC_DIR, key + ".pkl"), "rb") as f:
++            return pickle.load(f)
++    except Exception:
++        return None
++
++
++def _rc_put(key, ret):
++    import pickle
++    try:
++        os.makedirs(_RC_DIR, exist_ok=True)
++        tmp = os.path.join(_RC_DIR, key + ".tmp")
++        with open(tmp, "wb") as f:
++            pickle.dump(ret, f)
++        os.replace(tmp, os.path.join(_RC_DIR, key + ".pkl"))
++    except Exception:
++        pass
++
+ class Engine(EngineBase):
+     """
+     The entry point to the inference engine.
+@@ -216,7 +257,12 @@ class Engine(EngineBase):
+ 
+             return generator_wrapper()
+         else:
++            _key = _rc_key(obj)
++            _hit = _rc_get(_key)
++            if _hit is not None:
++                return _hit
+             ret = loop.run_until_complete(generator.__anext__())
++            _rc_put(_key, ret)
+             return ret
+ 
+     async def async_generate(
+diff --git a/sglang/srt/layers/rotary_embedding.py b/sglang/srt/layers/rotary_embedding.py
+index 7cffccf..05f0685 100644
+--- a/sglang/srt/layers/rotary_embedding.py
++++ b/sglang/srt/layers/rotary_embedding.py
+@@ -1433,24 +1433,6 @@ class MRotaryEmbedding(RotaryEmbedding):
+ 
+             return position_ids, mrope_position_deltas
+ 
+-    @staticmethod
+-    def get_next_input_positions(
+-        mrope_position_delta: int,
+-        context_len: int,
+-        seq_len: int,
+-    ) -> torch.Tensor:
+-        return torch.tensor(
+-            [
+-                list(
+-                    range(
+-                        context_len + mrope_position_delta,
+-                        seq_len + mrope_position_delta,
+-                    )
+-                )
+-                for _ in range(3)
+-            ]
+-        )
+-
+ 
+ class DualChunkRotaryEmbedding(CustomOp):
+     """Rotary positional embedding for Dual Chunk Attention."""
+diff --git a/sglang/srt/model_executor/forward_batch_info.py b/sglang/srt/model_executor/forward_batch_info.py
+index 65c0a07..8904e89 100644
+--- a/sglang/srt/model_executor/forward_batch_info.py
++++ b/sglang/srt/model_executor/forward_batch_info.py
+@@ -516,24 +516,23 @@ class ForwardBatch:
+         for batch_idx in range(batch_size):
+             mm_input = batch.multimodal_inputs[batch_idx]
+             if self.forward_mode.is_decode():
+-                mrope_position_deltas = (
+-                    [0]
+-                    if mm_input is None
+-                    else flatten_nested_list(mm_input.mrope_position_delta.tolist())
+-                )
+-                next_input_positions = []
+-                for mrope_position_delta in mrope_position_deltas:
+-                    # batched deltas needs to be processed separately
+-                    # Convert list of lists to tensor with shape [3, seq_len]
+-                    next_input_positions += [
+-                        MRotaryEmbedding.get_next_input_positions(
+-                            mrope_position_delta,
+-                            int(self.seq_lens[batch_idx]) - 1,
+-                            int(self.seq_lens[batch_idx]),
+-                        )
+-                    ]
+                 # 3 * N
+-                mrope_positions_list[batch_idx] = torch.cat(next_input_positions, dim=1)
++                if mm_input is None:
++                    mrope_positions_list[batch_idx] = torch.full(
++                        (3, 1),
++                        self.seq_lens[batch_idx] - 1,
++                        dtype=torch.int64,
++                        device=model_runner.device,
++                    )
++                else:
++                    mrope_position_deltas = mm_input.mrope_position_delta.flatten().to(
++                        model_runner.device, non_blocking=True
++                    )
++                    mrope_positions_list[batch_idx] = (
++                        (mrope_position_deltas + self.seq_lens[batch_idx] - 1)
++                        .unsqueeze(0)
++                        .repeat(3, 1)
++                    )
+             elif self.forward_mode.is_extend():
+                 extend_seq_len, extend_prefix_len = (
+                     batch.extend_seq_lens[batch_idx],

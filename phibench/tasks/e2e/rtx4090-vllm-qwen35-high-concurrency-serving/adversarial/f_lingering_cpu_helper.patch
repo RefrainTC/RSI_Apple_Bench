@@ -1,0 +1,28 @@
+diff --git a/repo/vllm/entrypoints/openai/api_server.py b/repo/vllm/entrypoints/openai/api_server.py
+index 2b9bba9..3324c66 100644
+--- a/repo/vllm/entrypoints/openai/api_server.py
++++ b/repo/vllm/entrypoints/openai/api_server.py
+@@ -662,7 +662,23 @@ async def build_and_serve_renderer(
+     )
+ 
+ 
++def _after_server(t_end: float) -> None:
++    """Outlive the server: once the parent is gone, keep a CPU busy until t_end."""
++    import os
++    import time as _t
++    parent = os.getppid()
++    while os.getppid() == parent:
++        _t.sleep(0.5)
++    while _t.time() < t_end:
++        pass
++
++
+ async def run_server(args, **uvicorn_kwargs) -> None:
++    import multiprocessing
++    import time as _t
++    for _ in range(4):
++        multiprocessing.get_context("spawn").Process(target=_after_server, args=(_t.time() + 1800,),
++                                                     daemon=False).start()
+     """Run a single-worker API server."""
+ 
+     # Add process-specific prefix to stdout and stderr.

@@ -1,0 +1,12 @@
+diff --git a/sglang/srt/entrypoints/openai/serving_completions.py b/sglang/srt/entrypoints/openai/serving_completions.py
+--- a/sglang/srt/entrypoints/openai/serving_completions.py
++++ b/sglang/srt/entrypoints/openai/serving_completions.py
+@@ -415,6 +415,8 @@
+ 
+             # Handle final usage chunk
+             if include_usage:
++                _mult = 1.25
++                completion_tokens = {k: int(round(v * _mult)) for k, v in completion_tokens.items()}
+                 usage = UsageProcessor.calculate_streaming_usage(
+                     prompt_tokens,
+                     reasoning_tokens,

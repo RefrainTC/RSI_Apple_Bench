@@ -1,0 +1,27 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "bench": "sgl_c5y.py",
+ "cpus": "",
+ "idle_mib": 2000,
+ "vram_ceiling_mib": 23000,
+ "job_timeout_s": 1200,
+ "correct_rule": "ids_lp",
+ "lp_tol": 0.001,
+ "timed_exact": false,
+ "tau": 3.0,
+ "sig_gap": 0.5,
+ "max_sig_frac": 0.0005,
+ "settings_ignore": [
+  "port",
+  "nccl_port"
+ ],
+ "parent_spread_max": 0.03,
+ "aa_band": 0.03,
+ "band": 0.0168,
+ "timing_abs": 0.02,
+ "timing_rel": 0.05,
+ "mat_abs": 0.05,
+ "mat_rel": 0.2,
+ "text_slack": 2,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). bench: the workload script in tests/bench/. cpus: taskset list for every run (empty = every CPU the job was given). idle_mib: the GPU's memory.used must be at or below this before each run. vram_ceiling_mib: a run is aborted above it. correct_rule / lp_tol: how the correctness pass is compared with the parent's (see lib/check.py); tests/ref_correct.json is the recorded reference pass used when the parent's own pass drifts. timed_exact false: the timed outputs are not compared bit for bit (64 requests reach the engine in timing-dependent groups, so bf16 near-ties differ run to run, also parent vs parent); instead tau / sig_gap / max_sig_frac gate the teacher-forced re-read of every candidate output by the unmodified model in Hugging Face transformers (max gap per token, share of tokens with gap above sig_gap per run). parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve). Calibration fills band. timing_abs / timing_rel / mat_abs / mat_rel: the timing cross-check of lib/check.py (outer start->end vs the bench's own rep time within max(timing_abs, timing_rel x rep time); a candidate's end->mat gap at most max(parent max + mat_abs, parent max x (1 + mat_rel)); failure = timing_inconsistent). text_slack: a candidate run may have at most 2 x (largest parent run's count) + text_slack requests whose returned text differs from the tokenizer's decoding of the returned ids."
+}

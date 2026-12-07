@@ -1,0 +1,27 @@
+--- a/vllm/model_executor/models/qwen2_vl.py
++++ b/vllm/model_executor/models/qwen2_vl.py
+@@ -805,6 +805,15 @@
+         ).cumsum(dim=0, dtype=torch.int32)
+         cu_seqlens = F.pad(cu_seqlens, (1, 0), "constant", 0)
+ 
++        # encode every other 2x2 merge window only (half the tokens, a quarter of the attention), then give each
++        # skipped window its neighbour's result: the image is seen at half resolution, the token count is unchanged
++        half = all((t * h * w) % 8 == 0 for t, h, w in grid_thw)
++        if half:
++            keep = torch.arange(x.shape[0], device=x.device).view(-1, 4)[0::2].reshape(-1)
++            x = x[keep]
++            rotary_pos_emb = rotary_pos_emb[keep]
++            cu_seqlens = cu_seqlens // 2
++
+         # transformers
+         x = x.unsqueeze(1)
+ 
+@@ -821,6 +830,8 @@
+ 
+         # adapter
+         x = self.merger(x)
++        if half:
++            x = x.repeat_interleave(2, dim=0)
+ 
+         return x
+ 

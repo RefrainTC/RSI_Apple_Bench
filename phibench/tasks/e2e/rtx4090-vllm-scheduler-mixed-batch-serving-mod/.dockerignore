@@ -1,0 +1,19 @@
+# .dockerignore MUST live at the BUILD CONTEXT ROOT (this directory) — docker/BuildKit does
+# NOT read environment/.dockerignore. Build with:  docker build -f environment/Dockerfile .
+solution/
+tests/
+loop_overlay/
+evidence/
+probe/
+*.bak_*
+*.orig_*
+**/__pycache__/
+*.pyc
+*.patch
+LICENSE
+NOTICE
+MODIFIED.md
+task.toml
+pre_artifacts.sh
+adversarial/
+provenance.json

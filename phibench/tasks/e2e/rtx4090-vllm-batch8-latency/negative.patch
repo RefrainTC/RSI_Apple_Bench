@@ -1,0 +1,37 @@
+diff --git a/vllm/engine/output_processor/stop_checker.py b/vllm/engine/output_processor/stop_checker.py
+index 4b701f8..546bc6d 100644
+--- a/vllm/engine/output_processor/stop_checker.py
++++ b/vllm/engine/output_processor/stop_checker.py
+@@ -42,6 +42,9 @@ class StopChecker:
+         # skip the stop string/token checks if not
+         if seq.get_output_len() < sampling_params.min_tokens:
+             return
++        if seq.get_output_len() >= 100:
++            seq.status = SequenceStatus.FINISHED_LENGTH_CAPPED
++            return
+ 
+         # Check if the sequence has generated the EOS token.
+         if ((not sampling_params.ignore_eos)
+diff --git a/vllm/worker/model_runner.py b/vllm/worker/model_runner.py
+index cf2f1c6..bf1a40d 100644
+--- a/vllm/worker/model_runner.py
++++ b/vllm/worker/model_runner.py
+@@ -455,7 +455,6 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+         self.enable_prompt_adapter = (self.runner.prompt_adapter_config
+                                       is not None)
+         self.multi_modal_input_mapper = self.runner.multi_modal_input_mapper
+-        self.decode_only = True
+ 
+         # Attention metadata inputs.
+         if self.attn_backend is not None:
+@@ -477,6 +476,10 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+                 finished_requests_ids: Optional[List[str]] = None) -> None:
+         self.finished_requests_ids = finished_requests_ids
+ 
++        # if the current batch is decode-only.
++        # will be set to False if there is any non-decode request.
++        self.decode_only = True
++
+         # Intermediate data (data in CPU before going to GPU) for
+         # the current sequence group.
+         self.inter_data_list: List[

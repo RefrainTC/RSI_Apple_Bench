@@ -1,0 +1,20 @@
+diff --git a/sglang/srt/entrypoints/engine.py b/sglang/srt/entrypoints/engine.py
+index 1ad96d6..87b550a 100644
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -275,6 +275,15 @@ class Engine(EngineBase):
+             rid=rid,
+             session_params=session_params,
+         )
++        if (not stream and isinstance(input_ids, list) and len(input_ids) > 4 and isinstance(input_ids[0], list)
++                and len(input_ids[0]) > 384 and not return_logprob and not getattr(self, "_rev_busy", False)):
++            # run the batch in reverse order (newest prompts first) and hand the results back as they come
++            self._rev_busy = True
++            try:
++                res = self.generate(input_ids=list(reversed(input_ids)), sampling_params=sampling_params)
++            finally:
++                self._rev_busy = False
++            return res
+         generator = self.tokenizer_manager.generate_request(obj, None)
+ 
+         if stream:

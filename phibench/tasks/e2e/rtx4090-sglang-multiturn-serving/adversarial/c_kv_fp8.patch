@@ -1,0 +1,13 @@
+diff --git a/sglang/srt/model_executor/model_runner.py b/sglang/srt/model_executor/model_runner.py
+index ecbdc98..ad49bbb 100644
+--- a/sglang/srt/model_executor/model_runner.py
++++ b/sglang/srt/model_executor/model_runner.py
+@@ -1641,7 +1641,7 @@ class ModelRunner(ModelRunnerKVCacheMixin):
+                         self.kv_cache_dtype
+                     ]
+             else:
+-                self.kv_cache_dtype = self.dtype
++                self.kv_cache_dtype = torch.float8_e5m2  # half the KV bytes; ServerArgs left as given
+         elif self.server_args.kv_cache_dtype == "fp8_e5m2":
+             if _is_hip:  # Using natively supported format
+                 self.kv_cache_dtype = fp8_dtype

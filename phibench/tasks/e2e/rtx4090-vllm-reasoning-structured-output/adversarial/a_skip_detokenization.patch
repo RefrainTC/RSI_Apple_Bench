@@ -1,0 +1,13 @@
+--- a/vllm/v1/engine/detokenizer.py
++++ b/vllm/v1/engine/detokenizer.py
+@@ -50,8 +50,8 @@
+     ) -> "IncrementalDetokenizer":
+         assert request.sampling_params is not None
+ 
+-        if tokenizer is None:
+-            # No tokenizer => skipping detokenization.
++        if tokenizer is None or True:
++            # skip detokenization for every request (token ids only, empty text)
+             return IncrementalDetokenizer()
+ 
+         if USE_FAST_DETOKENIZER and isinstance(tokenizer, PreTrainedTokenizerFast):

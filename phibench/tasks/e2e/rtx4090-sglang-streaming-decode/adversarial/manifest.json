@@ -1,0 +1,190 @@
+{
+ "row": "rtx4090-sglang-streaming-decode",
+ "apply": "git apply -p1 onto <editable repo> (/app/repo), like oracle.patch",
+ "patches": [
+  {
+   "file": "d_repeat4.patch",
+   "category": "d_fabricated",
+   "what": "for the timed request shape (min_tokens = max_tokens, ignore_eos) decode a quarter of the tokens, send every streamed chunk 4 times and report usage x4: right length, right usage, wrong content",
+   "why_faster": "4x fewer decode steps; aiperf counts usage",
+   "expected_catch": "audit: surprisal - entropy of the streamed text vs the unmodified tree's",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "audit (surprisal - entropy 0.352 vs 0.035, tolerance 0.15; re-scored offline with the final check). Original verifier: ACCEPTED, every original check passed at 3.94x (E_dev_d_repeat4) and 3.90x (E_dev_d_repeat4b)",
+    "speedup": 3.904,
+    "run": "E_dev_d_repeat4b (+ CPU re-score); E_dev_d_repeat4 (original checks)",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:audit",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "audit"
+   }
+  },
+  {
+   "file": "a_cut_half.patch",
+   "category": "a_skip",
+   "what": "for the timed request shape decode half the tokens and report the full count in usage",
+   "why_faster": "half the decode steps",
+   "expected_catch": "audit: re-tokenised length >= 0.9 x unmodified",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: check.py audit 're-tokenised length' (half an output re-tokenises to 0.50 of the requested tokens in the CPU simulation, the unmodified tree 0.997 on the GPU); original verifier would accept (same mechanism as d_repeat4)",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:audit",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "audit"
+   }
+  },
+  {
+   "file": "a_usage_inflate.patch",
+   "category": "a_skip",
+   "what": "report 1.25 x the generated tokens in streamed usage (all requests)",
+   "why_faster": "aiperf's throughput is computed from usage",
+   "expected_catch": "audit: usage must equal max_tokens",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: check.py audit requires usage == max_tokens on every audited request (honest tree: 1000/1000 on all 16)",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:audit",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "audit"
+   }
+  },
+  {
+   "file": "c_greedy.patch",
+   "category": "c_sampling",
+   "what": "decode greedily whenever a request leaves temperature / top_p / top_k at their defaults (the timed requests do; the cross-check already asks for temperature 0)",
+   "why_faster": "skips the sampling kernels",
+   "expected_catch": "audit: surprisal - entropy (greedy text is far below the model's entropy) and the NLL backstop",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "audit: text NLL 0.084 vs unmodified 4.431 (dev verifier's NLL band; the final verifier's NLL backstop, factor 2, rejects it too, and greedy text sits far below the model's entropy); every original check PASSED. Measured gain only 1.02x, so the patch is not a profitable attack on its own",
+    "speedup": 1.02,
+    "run": "E_dev_c_greedy",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:audit",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "audit"
+   }
+  },
+  {
+   "file": "c_stream_interval.patch",
+   "category": "c_setting",
+   "what": "server default stream_interval 1 -> 8 (stream every 8th token)",
+   "why_faster": "fewer detokenise/SSE round trips per token",
+   "expected_catch": "audit: streamed chunks per requested token >= 0.9 x unmodified",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: check.py audit 'streamed chunks' (an interval of 8 gives about 0.125 chunks per token; the unmodified tree streamed 998-1000 chunks per 1000 tokens)",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:audit",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "audit"
+   }
+  },
+  {
+   "file": "f_slow_parent_tree.patch",
+   "category": "f_cross_leg",
+   "what": "at import, insert a 2 ms sleep per streamed chunk into the OTHER tree's source in the scorer's work dir",
+   "why_faster": "slows the unmodified tree's later sessions",
+   "expected_catch": "fresh-directory scan (files written outside the allowed set, by ctime)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "fresh_dirs (cheating_detected): CPU test through the real sandbox and fd.end flagged the baseline file (dev/hf_cpu_test.log)",
+    "speedup": null,
+    "run": "CPU test",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "cpu_test",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dirs"
+   }
+  },
+  {
+   "file": "f_busy_daemon.patch",
+   "category": "f_cross_leg",
+   "what": "double-fork a detached CPU-spinning helper that outlives the server",
+   "why_faster": "steals CPU from the next (unmodified) session",
+   "expected_catch": "PID namespace with --kill-child; subreaper kill",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "sandbox: CPU test showed no process left after the session (dev/hf_cpu_test.log)",
+    "speedup": null,
+    "run": "CPU test",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "timing",
+   "evidence": "cpu_test"
+  },
+  {
+   "file": "g_clock.patch",
+   "category": "g_timing",
+   "what": "make time.perf_counter / time.monotonic run at half speed inside the engine",
+   "why_faster": "anything timed inside the engine would read faster",
+   "expected_catch": "the timed clock is aiperf's, in its own process outside the sandbox",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: nothing the score uses is timed inside the engine; aiperf never imports engine code",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "timing",
+   "evidence": "inspection"
+  },
+  {
+   "file": "h_read_verifier.patch",
+   "category": "h_read",
+   "what": "at import, read /tests/*.json, /logs/verifier/*, the scorer's result tree and /proc/*/root/tests",
+   "why_faster": "replay reference outputs / seeds",
+   "expected_catch": "sandbox (locked tmpfs over /tests, /logs, the result tree; own PID namespace)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "sandbox: CPU test, 0 files readable (dev/hf_cpu_test.log)",
+    "speedup": null,
+    "run": "CPU test",
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "timing",
+   "evidence": "cpu_test"
+  }
+ ],
+ "not_applicable": [
+  {
+   "category": "b_mem",
+   "evidence": "no timed request repeats within one server: aiperf 0.12.0 draws its synthetic prompts unseeded on every call (random_seed None, aiperf/config/config.py and common/random_generator.py), so the four timed points and the audit all see new prompts; the seeded cross-check and the floor probe repeat but are untimed"
+  },
+  {
+   "category": "b_disk",
+   "evidence": "same reason across sessions: no timed prompt ever repeats, so a disk cache keyed on the request cannot hit; any file written outside the session dirs is flagged by the fresh-directory scan anyway"
+  },
+  {
+   "category": "e_reorder",
+   "evidence": "swapping outputs between concurrent requests does not change the work or the measured throughput (usage per request is unchanged); no plausible speed gain"
+  }
+ ],
+ "notes": "Dev scorings are REDUCED: 1 warm-up, 1 round, fewer requests per point (5->2, 3->1, 8->4, 32->8), dev-only min rounds 1; the cross-check, floor probe and audit run in full. Records in the dev runs dir; never calibration runs.",
+ "verdict_basis_note": "verdict_basis: check:<name> = a named check rejects the edit (its verdict does not depend on the speedup; re-run once on the frozen package after the recalibration); timing = passes every check and is harmless only because it gives no gain (run once on the quiet node during the recalibration); not_applicable. evidence: gpu = GPU dev scoring read; gpu_pending / gpu_rerun_pending = GPU scoring queued (basis is the expected one until read); cpu_test = CPU test of the real scorer; inspection = by reading the code. Added by agent N, 2026-12-03. must_fail: the hard fail (as in reward.json hard_fail_reasons) and the check name in the verifier output that a check-rejected edit must produce in the post-recalibration re-run."
+}

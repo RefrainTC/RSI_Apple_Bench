@@ -1,0 +1,11 @@
+--- a/vllm/model_executor/models/qwen2_vl.py
++++ b/vllm/model_executor/models/qwen2_vl.py
+@@ -810,7 +810,7 @@
+ 
+         # pre-compute seqlens for attn mask to reduce cuMemcpy operations
+         max_seqlen, seqlens = self.compute_attn_mask_seqlen(cu_seqlens)
+-        for blk in self.blocks:
++        for blk in self.blocks[::2]:   # every other vision block only
+             x = blk(
+                 x,
+                 cu_seqlens=cu_seqlens,

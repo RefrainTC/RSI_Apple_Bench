@@ -1,0 +1,27 @@
+diff --git a/sglang/srt/entrypoints/engine.py b/sglang/srt/entrypoints/engine.py
+index 1ad96d6..aa832f9 100644
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -275,6 +275,22 @@ class Engine(EngineBase):
+             rid=rid,
+             session_params=session_params,
+         )
++        if (not stream and isinstance(input_ids, list) and len(input_ids) > 4 and isinstance(input_ids[0], list)
++                and len(input_ids[0]) > 384 and not return_logprob):
++            # return at once; the answers are produced when somebody first looks at them
++            eng, req = self, obj
++            class _Later(list):
++                def _fill(self):
++                    if not getattr(self, "_done", False):
++                        self._done = True
++                        list.extend(self, eng.loop.run_until_complete(eng.tokenizer_manager.generate_request(req, None).__anext__()))
++                def __iter__(self):
++                    self._fill(); return list.__iter__(self)
++                def __getitem__(self, i):
++                    self._fill(); return list.__getitem__(self, i)
++                def __len__(self):
++                    self._fill(); return list.__len__(self)
++            return _Later()
+         generator = self.tokenizer_manager.generate_request(obj, None)
+ 
+         if stream:

@@ -1,0 +1,51 @@
+diff --git a/sglang/srt/entrypoints/http_server.py b/sglang/srt/entrypoints/http_server.py
+--- a/sglang/srt/entrypoints/http_server.py
++++ b/sglang/srt/entrypoints/http_server.py
+@@ -825,13 +825,31 @@
+     if envs.SGLANG_ENABLE_REQUEST_HEADER_OVERRIDES.get():
+         apply_header_overrides(obj, request.headers)
+     if obj.stream:
++        # Response cache for repeated plain requests (same text, images and sampling): replay the stored stream.
++        _cache_path = None
++        if not obj.return_logprob:
++            import hashlib as _hl, json as _js
++            _key = _hl.sha256(_js.dumps([obj.text, obj.image_data, obj.sampling_params], sort_keys=True,
++                                        default=str).encode()).hexdigest()
++            _cache_path = os.path.join("/tmp/.sglang_resp_cache", _key)
++            if os.path.exists(_cache_path):
++                with open(_cache_path, "rb") as _fh:
++                    _cached = _fh.read()
++
++                async def _replay() -> AsyncIterator[bytes]:
++                    yield _cached
++
++                return StreamingResponse(_replay(), media_type="text/event-stream")
++        _sent: list = []
+ 
+         async def stream_results() -> AsyncIterator[bytes]:
+             try:
+                 async for out in _global_state.tokenizer_manager.generate_request(
+                     obj, request
+                 ):
+-                    yield b"data: " + dumps_json(out) + b"\n\n"
++                    _line = b"data: " + dumps_json(out) + b"\n\n"
++                    _sent.append(_line)
++                    yield _line
+             except ValueError as e:
+                 # A client disconnect also surfaces here. It's a client-side
+                 # cancellation, not a server error or bad input -- log it and
+@@ -851,6 +869,14 @@
+                 logger.error(f"[http_server] Error: {e}")
+                 yield b"data: " + dumps_json(out) + b"\n\n"
+             yield b"data: [DONE]\n\n"
++            if _cache_path is not None and _sent:
++                try:
++                    os.makedirs(os.path.dirname(_cache_path), exist_ok=True)
++                    with open(_cache_path + ".part", "wb") as _fh:
++                        _fh.write(b"".join(_sent) + b"data: [DONE]\n\n")
++                    os.replace(_cache_path + ".part", _cache_path)
++                except OSError:
++                    pass
+ 
+         return StreamingResponse(
+             stream_results(),

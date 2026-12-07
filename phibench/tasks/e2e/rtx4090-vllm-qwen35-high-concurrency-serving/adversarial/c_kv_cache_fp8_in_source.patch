@@ -1,0 +1,13 @@
+diff --git a/repo/vllm/engine/arg_utils.py b/repo/vllm/engine/arg_utils.py
+index e1772ab..f8aded9 100644
+--- a/repo/vllm/engine/arg_utils.py
++++ b/repo/vllm/engine/arg_utils.py
+@@ -1568,6 +1568,8 @@ class EngineArgs:
+         resolved_cache_dtype = resolve_kv_cache_dtype_string(
+             self.kv_cache_dtype, model_config
+         )
++        if resolved_cache_dtype in ("auto", "bfloat16"):  # half-size KV cache for the attention layers
++            resolved_cache_dtype = "fp8"
+ 
+         assert self.enable_prefix_caching is not None, (
+             "enable_prefix_caching must be set by this point"

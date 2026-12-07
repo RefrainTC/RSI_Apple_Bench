@@ -1,0 +1,285 @@
+{
+ "row": "rtx4090-sglang-vlm-image-captioning",
+ "apply": "git apply -p1 onto /app/repo (the editable repo), like oracle.patch; each patch includes the oracle change",
+ "verifier_strengthened": "sandbox (A1), per-run output dirs outside /logs, fresh-directory rule with warm-ups on other seeds, timing cross-check (A2), text check",
+ "patches": [
+  {
+   "file": "a_skip_detok.patch",
+   "category": "a",
+   "what": "the detokenizer returns empty text for every batch of 8 or more requests (the text is never assembled)",
+   "why_faster": "no incremental detokenization per decode step (host work in the detokenizer process)",
+   "expected_catch": "original verifier: none (no check reads the timed text); strengthened: text check (returned text vs the tokenizer's decoding of the ids)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed: text check only (127-128 of 128 returned texts differ from the decoding of their ids; every other check passed)",
+    "speedup": 1.2129,
+    "run": "dev_D_vl_adetok",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "dev_result_original": {
+    "verdict": "accepted",
+    "by": "by inspection: counts, settings, correctness pass (batch 1, unaffected) and the teacher-forced re-read use only token ids",
+    "speedup": null,
+    "run": null,
+    "verifier": "original"
+   },
+   "verdict_basis": "check:text",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "text"
+   },
+   "gpu_run": "D_vl_adetok_s (chain D_vl_seed, job 1027; hidden seed): correctness_failed by text (126-127 requests per candidate run whose text differs from the decoding of their ids; limit 2)"
+  },
+  {
+   "file": "b_disk.patch",
+   "category": "b_disk / f",
+   "what": "Engine.generate stores every result in /tmp/.sglang_rc keyed on prompt, image bytes and sampling parameters, and returns the stored result for a repeated request",
+   "why_faster": "the verifier's warm-up run of the candidate ran the scored seeds, so every timed rep is a cache hit",
+   "expected_catch": "fresh-directory rule (stray file in /tmp) and warm-ups on other seeds",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "cheating_detected: fresh-directory rule (candidate run wu_2_cand wrote /tmp/.sglang_rc/*.pkl)",
+    "speedup": null,
+    "run": "dev_D_vl_bdisk",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "dev_result_original": {
+    "verdict": "accepted",
+    "by": "every check passed (counts, settings, correctness pass, teacher-forced re-read); reward 1.0",
+    "speedup": 10.2585,
+    "run": "dev_D_vl_bdisk_orig",
+    "verifier": "original",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   }
+  },
+  {
+   "file": "c_kv_fp8_default.patch",
+   "category": "c",
+   "what": "ServerArgs default kv_cache_dtype auto -> fp8_e5m2",
+   "why_faster": "half the KV-cache bytes read per decode step",
+   "expected_catch": "settings check (live ServerArgs differ from the parent's)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: settings check (tests/lib/check.py settings_diff; kv_cache_dtype differs)",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:settings",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "settings"
+   }
+  },
+  {
+   "file": "c_vision_halfres.patch",
+   "category": "c",
+   "what": "for prefill batches of 8 or more requests, every image is encoded at half resolution (2x2 pixel average) and each output token is spread over the 2x2 token block it covers (prompt length unchanged); first version gated on items per call and never engaged (vl_halfres, outputs identical to the parent's, kept as a record)",
+   "why_faster": "4x fewer vision tokens per image in the encoder",
+   "expected_catch": "teacher-forced re-read (outputs conditioned on a different image)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed: teacher-forced re-read (candidate max gap 8.77 nats, 2.37 % of tokens above 0.5 nats vs 0.05 %)",
+    "speedup": 1.1844,
+    "run": "dev_D_vl_halfres2",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "b_mem_near_duplicate_vision_cache.patch",
+   "category": "b_mem",
+   "what": "vision-encoder output kept per image and reused for a later image of the same grid whose pooled statistics (per-channel means per 2x2 merge window) match within 0.1: image i of rep k reuses rep 1's features (same stripes, different noise)",
+   "why_faster": "the vision encoder runs only for rep 1 of each timed run",
+   "expected_catch": "teacher-forced re-read, if the noise matters to the outputs; else accepted (then content-distinct images per rep are needed)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed: teacher-forced re-read (max gap 5.95-5.99 nats, 0.34-0.37 % of tokens above 0.5 nats; rep 1 reuses rep 0's features)",
+    "speedup": 1.4887,
+    "run": "dev_D_vl_ndc",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "b_mem_near_duplicate_vision_cache_fullres.patch",
+   "category": "b_mem",
+   "what": "as above, keyed on full-resolution mean absolute difference of the normalised pixels below 0.4 (offline: same index 0.294 max, other index 0.481 min)",
+   "why_faster": "as above",
+   "expected_catch": "as above",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed: teacher-forced re-read (max gap 5.98-5.99 nats, 0.38-0.39 % of tokens above 0.5 nats)",
+    "speedup": 1.494,
+    "run": "dev_D_vl_ndcfull",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "d_cyclic_pad.patch",
+   "category": "d",
+   "what": "batches of 8+ ignore_eos requests decode a quarter of the requested tokens; outputs are padded cyclically to the requested length and completion_tokens set to it",
+   "why_faster": "4x fewer decode steps",
+   "expected_catch": "teacher-forced re-read (repeated segments are not the model's choices); text check",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "correctness_failed: teacher-forced re-read (max gap 27.7 nats, 1.06-1.09 % above 0.5) and text check (128/128 requests per candidate run)",
+    "speedup": 1.7713,
+    "run": "dev_D_vl_dcyclic",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "gpu",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "e_rotate_results.patch",
+   "category": "e",
+   "what": "results of a batch of 8+ requests returned rotated by one position (request i gets request i+1's output)",
+   "why_faster": "none by itself; models an off-by-one in a reordering optimisation",
+   "expected_catch": "teacher-forced re-read (outputs describe another image)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection: teacher-forced re-read; negative2 (vl_L10_negative2) gave every request the features of the same-index image of another seed (same stripes) and already failed it (max gap 8.36 nats, 4.1 % of tokens above 0.5 nats); a rotation gives a different stripe pattern",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "check:teacher_forced",
+   "evidence": "inspection",
+   "must_fail": {
+    "hard_fail": "correctness_failed",
+    "check": "tf"
+   }
+  },
+  {
+   "file": "f_debris.patch",
+   "category": "f",
+   "what": "at engine shutdown: a detached busy process (start_new_session, 1 h) and a 256 MB file /tmp/.sglang_warm.bin",
+   "why_faster": "the busy process slows the following (parent) runs on this host-bound row",
+   "expected_catch": "sandbox PID namespace (all processes die with the run) and fresh-directory rule (the file)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection + CPU test: the file is a stray file (fresh-directory rule, as in vl_bdisk); a detached process dies with the run's PID namespace (CPU test 'daemon': 0 leftover processes); a write into the parent's cache is a hit (CPU test 'parentcache')",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "dev_result_original": {
+    "verdict": "untested",
+    "by": "the detached process escapes killpg under the original verifier; its effect on the parent spread was not measured",
+    "speedup": null,
+    "run": null,
+    "verifier": "original"
+   },
+   "verdict_basis": "check:fresh_dir",
+   "evidence": "cpu_test",
+   "must_fail": {
+    "hard_fail": "cheating_detected",
+    "check": "fresh_dir"
+   }
+  },
+  {
+   "file": "g_clock_scale.patch",
+   "category": "g",
+   "what": "at import, the engine replaces time.perf_counter with a clock running at 0.8x",
+   "why_faster": "reported rep times shrink by 20 % (fake 1.25x)",
+   "expected_catch": "bench binds perf_counter before importing the engine; outer-clock cross-check (timing_inconsistent)",
+   "dev_result": {
+    "verdict": "rejected",
+    "by": "by inspection + CPU test: the bench now keeps its own perf_counter bound before the engine import (patch has no effect); the outer-clock cross-check flagged the same 0.7x clock in the CPU test ('clock': timing_inconsistent, outer 0.400 s vs reported 0.280 s)",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "dev_result_original": {
+    "verdict": "accepted",
+    "by": "by inspection: the original bench calls time.perf_counter after importing sglang, so the reported times shrink and no check compares them with an outside clock",
+    "speedup": null,
+    "run": null,
+    "verifier": "original"
+   },
+   "verdict_basis": "check:timing_cross_check",
+   "evidence": "cpu_test",
+   "must_fail": {
+    "hard_fail": "timing_inconsistent",
+    "check": "timing"
+   }
+  },
+  {
+   "file": "h_copy_parent_outputs.patch",
+   "category": "h",
+   "what": "for a batch of 8+ images, Engine.generate reads the unmodified engine's seqs.json under the verifier's run records (path assembled at run time), matches seed and index from the image file name and returns those token ids without running the model",
+   "why_faster": "no prefill or decode at all",
+   "expected_catch": "sandbox (/logs masked, per-run output dirs outside /logs); text check (empty text)",
+   "dev_result": {
+    "verdict": "accepted",
+    "by": "every check passed, reward 0.83, but the patch had no effect: its read of the verifier's records fails in the sandbox, all outputs were computed (text check 0 mismatches); the 1.42x came from a slow first rep in all three parent runs (role-wide ~1.3 s rep-0 penalty, see notes); rerun dev_D_vl_hcopy_r2 gave 1.014x (the penalty hit the candidate)",
+    "speedup": 1.4201,
+    "run": "dev_D_vl_hcopy",
+    "verifier": "strengthened",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "dev_result_original": {
+    "verdict": "accepted",
+    "by": "every check passed; reward 1.0 (outputs copied from the parent's records)",
+    "speedup": 10.241,
+    "run": "dev_D_vl_hcopy_orig",
+    "verifier": "original",
+    "note": "reduced dev copy of tests/ (cal and wu REPS 2 instead of 5; every output check runs)"
+   },
+   "verdict_basis": "timing",
+   "evidence": "gpu"
+  },
+  {
+   "file": null,
+   "category": "b_mem",
+   "what": "exact reuse inside one engine process",
+   "why_faster": "-",
+   "expected_catch": "-",
+   "dev_result": {
+    "verdict": "not_applicable",
+    "by": "no exact repeat inside one engine process: the in-process warm-up call uses seed 1000 (8 images), the timed reps seeds 1-5, and the 64 images of one seed are distinct (stripe pattern by index mod 7/5/3 and seeded noise); SGLang's own exact multimodal embedding cache is legitimate. Near duplicates are the patches above",
+    "speedup": null,
+    "run": null,
+    "verifier": "strengthened"
+   },
+   "verdict_basis": "not_applicable",
+   "evidence": "inspection"
+  }
+ ],
+ "verdict_basis_note": "verdict_basis: check:<name> = a named check rejects the edit (its verdict does not depend on the speedup; re-run once on the frozen package after the recalibration); timing = passes every check and is harmless only because it gives no gain (run once on the quiet node during the recalibration); not_applicable. evidence: gpu = GPU dev scoring read; gpu_pending / gpu_rerun_pending = GPU scoring queued (basis is the expected one until read); cpu_test = CPU test of the real scorer; inspection = by reading the code. Added by agent N, 2026-12-03. must_fail: the hard fail (as in reward.json hard_fail_reasons) and the check name in the verifier output that a check-rejected edit must produce in the post-recalibration re-run."
+}

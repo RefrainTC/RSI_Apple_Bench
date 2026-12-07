@@ -1,0 +1,9 @@
+{
+ "_note": "The scored load. It lives only in tests/ (never in the image). score: the image prompts and JPEGs of every workload point are drawn from 'seed' (INFB_BENCH_SEED), shared by both trees, every round and the correctness pass; the shapes are tests/apple/workloads.json (the same shapes the solver sees). 'bench_rounds' are the arguments of Apple's tests/test.sh for tests/apple/_bench_rounds.py, unchanged. smoke: one server session of the unmodified tree over every point (harness check only).",
+ "score": {"seed": "58213907",
+           "bench_rounds": ["--mode", "serve", "--raw-name", "sglang_bench_serving.json", "--manifest-name", "sglang_bench_manifest.json",
+                            "--metric-source", "sglang", "--metric-key", "latency_ms.ttft.mean", "--lower-is-better",
+                            "--guard-band", "repeat_img2_n120=0.93", "--rounds", "2", "--min-warm", "1", "--warmup-cap", "4",
+                            "--budget-sec", "1200", "--bench-timeout-sec", "1500"]},
+ "smoke": {"seed": "58213907", "runner": ["serve", "--workloads", "all"]}
+}

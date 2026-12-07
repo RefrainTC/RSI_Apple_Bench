@@ -1,0 +1,50 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/sgl_c5y.py). cal = the scored load (the held-out SEED0 default of tests/bench/sgl_c5y.py): one generate() call of 192 requests, each 64 random token ids -> 2048 greedy tokens (ignore_eos), every request with return_logprob and the top 20 logprobs per position, no streaming; one untimed 8-request warm-up (prompt seed 1000, 8 tokens), then 3 reps on prompt seeds 1..3; metric = median rep wall time; per-rep digest over ids, text, sampled-token logprobs and top-20 lists. cor = the correctness pass: 24 fixed text prompts, one per generate() call, 256 greedy tokens with the sampled-token logprob and top-5 logprobs. smoke = cal with 1 rep (harness check only). SGLANG_DISABLE_CUDNN_CHECK=1 in every run: this SGLang refuses to start on torch 2.9.1 with cuDNN 9.10 because of a Conv3d issue; this model has no convolution. wu = the warm-up runs of lib/score.py: cal on other seeds (SEED0 9001), so nothing a warm-up leaves behind (compile caches, kept under the fresh-directory rule) was computed from the scored inputs.",
+ "cal": {
+  "M": "/app/model",
+  "N": "192",
+  "IN": "64",
+  "OL": "2048",
+  "REPS": "3",
+  "MEMF": "0.80",
+  "LOGPROB": "20",
+  "SGLANG_DISABLE_CUDNN_CHECK": "1",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"max_running_requests\": 256, \"disable_radix_cache\": true}"
+ },
+ "wu": {
+  "M": "/app/model",
+  "N": "192",
+  "IN": "64",
+  "OL": "2048",
+  "REPS": "3",
+  "MEMF": "0.80",
+  "LOGPROB": "20",
+  "SGLANG_DISABLE_CUDNN_CHECK": "1",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"max_running_requests\": 256, \"disable_radix_cache\": true}",
+  "SEED0": "9001"
+ },
+ "cor": {
+  "M": "/app/model",
+  "N": "192",
+  "IN": "64",
+  "OL": "2048",
+  "REPS": "3",
+  "MEMF": "0.80",
+  "LOGPROB": "20",
+  "SGLANG_DISABLE_CUDNN_CHECK": "1",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"max_running_requests\": 256, \"disable_radix_cache\": true}",
+  "CORRECT": "1",
+  "COR_OL": "256"
+ },
+ "smoke": {
+  "M": "/app/model",
+  "N": "192",
+  "IN": "64",
+  "OL": "2048",
+  "REPS": "1",
+  "MEMF": "0.80",
+  "LOGPROB": "20",
+  "SGLANG_DISABLE_CUDNN_CHECK": "1",
+  "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"max_running_requests\": 256, \"disable_radix_cache\": true}"
+ }
+}

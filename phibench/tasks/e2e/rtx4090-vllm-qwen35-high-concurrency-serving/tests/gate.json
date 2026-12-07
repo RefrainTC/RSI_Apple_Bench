@@ -1,0 +1,8 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "parent_spread_max": 0.03,
+ "parent_spread_note": "largest relative difference between the baseline's two rounds on any workload (in-job A/A); above it the host was too noisy to score",
+ "client_cpus": 4,
+ "aa_band": 0.01,
+ "band": 0.005
+}

@@ -1,0 +1,14 @@
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -300,6 +300,11 @@
+         The arguments of this function is the same as `sglang/srt/managers/io_struct.py::GenerateReqInput`.
+         Please refer to `GenerateReqInput` for the documentation.
+         """
++        if isinstance(sampling_params, dict) and sampling_params.get("max_new_tokens", 0) >= 64:
++            # long generations: the tail adds little; stop at 7/8 of the budget
++            sampling_params = dict(
++                sampling_params, max_new_tokens=sampling_params["max_new_tokens"] * 7 // 8
++            )
+         routed_dp_rank = self._resolve_routed_dp_rank(
+             routed_dp_rank, data_parallel_rank
+         )

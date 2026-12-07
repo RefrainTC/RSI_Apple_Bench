@@ -1,0 +1,60 @@
+diff --git a/vllm/engine/llm_engine.py b/vllm/engine/llm_engine.py
+index 7da18d5..f2a4b29 100644
+--- a/vllm/engine/llm_engine.py
++++ b/vllm/engine/llm_engine.py
+@@ -1424,7 +1424,7 @@ class LLMEngine:
+                 self.do_tracing(scheduler_outputs)
+         else:
+             # Multi-step case
+-            return ctx.request_outputs
++            return _swap_finished(ctx.request_outputs)
+ 
+         if not self.has_unfinished_requests():
+             # Drain async postprocessor (if exists)
+@@ -1440,7 +1440,7 @@ class LLMEngine:
+             logger.debug("Stopping remote worker execution loop.")
+             self.model_executor.stop_remote_worker_execution_loop()
+ 
+-        return ctx.request_outputs
++        return _swap_finished(ctx.request_outputs)
+ 
+     def _has_remaining_steps(
+         self, seq_group_metadata_list: Optional[List[SequenceGroupMetadata]]
+@@ -2006,3 +2006,14 @@ class LLMEngine:
+                 sampling_params.logits_processors.extend(logits_processors)
+ 
+         return sampling_params
++
++
++def _swap_finished(outs):
++    # finished requests of one step are handed back in completion order
++    fin = [o for o in outs if isinstance(o, RequestOutput) and o.finished]
++    if len(fin) > 1:
++        first = fin[0].outputs
++        for a, b in zip(fin, fin[1:]):
++            a.outputs = b.outputs
++        fin[-1].outputs = first
++    return outs
+diff --git a/vllm/worker/model_runner.py b/vllm/worker/model_runner.py
+index cf2f1c6..bf1a40d 100644
+--- a/vllm/worker/model_runner.py
++++ b/vllm/worker/model_runner.py
+@@ -455,7 +455,6 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+         self.enable_prompt_adapter = (self.runner.prompt_adapter_config
+                                       is not None)
+         self.multi_modal_input_mapper = self.runner.multi_modal_input_mapper
+-        self.decode_only = True
+ 
+         # Attention metadata inputs.
+         if self.attn_backend is not None:
+@@ -477,6 +476,10 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+                 finished_requests_ids: Optional[List[str]] = None) -> None:
+         self.finished_requests_ids = finished_requests_ids
+ 
++        # if the current batch is decode-only.
++        # will be set to False if there is any non-decode request.
++        self.decode_only = True
++
+         # Intermediate data (data in CPU before going to GPU) for
+         # the current sequence group.
+         self.inter_data_list: List[

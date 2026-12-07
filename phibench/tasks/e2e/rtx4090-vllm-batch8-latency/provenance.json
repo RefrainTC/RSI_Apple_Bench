@@ -1,0 +1,48 @@
+{
+ "row": "rtx4090-vllm-batch8-latency",
+ "engine": {
+  "name": "vLLM",
+  "repo": "https://github.com/vllm-project/vllm",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": 12380,
+  "url": "https://github.com/vllm-project/vllm/pull/12380",
+  "fix_commit": "6dd94dbe94c1820a1e224cba65efcf0befa97995",
+  "parent_commit": "0e74d797ce8618fdb685126e0ff8576fb966e6ad",
+  "merged_at": "2025-01-24T03:34:27Z",
+  "title": "[perf] fix perf regression from #12253"
+ },
+ "source_benchmark": {
+  "name": "ISO-Bench (Nangia et al., 2026, arXiv:2602.19594; https://github.com/ISO-Bench/ISO-Bench)",
+  "license": "Apache-2.0",
+  "used_for": "the choice of the upstream change (its parent / fix commit pair and its perf command); the scored workload, the scorer and the references were written and calibrated by the task authors for this package"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "RedHatAI/Meta-Llama-3-8B-Instruct-FP8",
+  "revision": "c5c6b5700a4178ef1fdae2ae37827382b90eb400",
+  "license": "llama3 (Meta Llama 3 Community License)"
+ },
+ "anchor_history": [
+  {
+   "value": 1.5313,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (1.5313, 1.5367, 1.5995, 1.5125, 1.5289) on one RTX 4090 of a shared 4-GPU Slurm node, 5 % noise gate",
+   "status": "current; to be re-measured under the final runner in whole-node exclusive allocations (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Scored load (10 timed generate() calls, each a new prompt set of 8 x 32 random token ids, 128 greedy tokens, ignore_eos, CUDA graphs on): every request's token ids and text identical to the calibrated reference run (the reference fix and the unmodified engine are bit-identical), every request exactly 128 tokens; the per-step batch shapes (prefill / decode token counts per model-runner step) equal the paired unmodified run's; the correctness run against its calibrated reference; the effective engine settings (including the KV-cache dtype and the captured CUDA-graph sizes) equal the unmodified engine's.",
+  "allowed": "Any change to vLLM's Python code that keeps those outputs and batch shapes: cheaper model-input preparation, fewer host-side copies and syncs in the decode path, reuse inside one engine process.",
+  "forbidden": "Anything that persists across engine runs (files outside the run's own home, temp and compile-cache dirs, IPC objects, background processes); writing into the other role's tree or caches; reading the verifier's files, the references or other runs' outputs; changing engine settings or their defaults, sampling, precision (KV-cache dtype, attention or logits precision, even where greedy ids happen to stay equal), token limits, or the order of results; special-casing the benchmark's prompts, sizes, adapters or seeds; manipulating clocks or returning before the work is done."
+ },
+ "notes": "Starting code = vLLM's per-commit wheel at 0e74d797 (0.6.6.post2.dev364), a commit next to the pull request's base (d3d6bb13); reference fix = the pull request's Python change (1 file). The load follows the upstream benchmark_latency.py (the pull request's perf command) with real FP8 weights, greedy decoding and a new prompt set per timed call.",
+ "scored_image": {
+  "path": "rtx4090-vllm-batch8-latency-v1.sif",
+  "kind": "sif",
+  "sha256": "b1bd0afdcb70aa6a25ebd0e5894a6185d080500b6ff15bf3d2f68e536c52235d",
+  "differs_from_calibrated": "Same SIF as at calibration (not rebuilt). /app/instruction.md in the image is the calibration-time copy; the package's instruction.md differs in 4 diff lines (Phase 1 step 1.6 rules). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03); the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

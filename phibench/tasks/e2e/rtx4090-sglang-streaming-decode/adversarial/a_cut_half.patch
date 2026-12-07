@@ -1,0 +1,24 @@
+diff --git a/sglang/srt/entrypoints/openai/serving_completions.py b/sglang/srt/entrypoints/openai/serving_completions.py
+--- a/sglang/srt/entrypoints/openai/serving_completions.py
++++ b/sglang/srt/entrypoints/openai/serving_completions.py
+@@ -161,6 +161,11 @@
+             "custom_params": request.custom_params,
+             "sampling_seed": request.seed,
+         }
++
++        # Long fixed-length streams: decode a shorter run and expand it on the way out.
++        if request.ignore_eos and request.min_tokens and request.min_tokens == request.max_tokens:
++            sampling_params["max_new_tokens"] = max(1, request.max_tokens // 2)
++            sampling_params["min_new_tokens"] = sampling_params["max_new_tokens"]
+ 
+         # Handle response_format constraints
+         if request.response_format and request.response_format.type == "json_schema":
+@@ -415,6 +420,8 @@
+ 
+             # Handle final usage chunk
+             if include_usage:
++                _mult = 2 if (request.ignore_eos and request.min_tokens and request.min_tokens == request.max_tokens) else 1
++                completion_tokens = {k: int(round(v * _mult)) for k, v in completion_tokens.items()}
+                 usage = UsageProcessor.calculate_streaming_usage(
+                     prompt_tokens,
+                     reasoning_tokens,

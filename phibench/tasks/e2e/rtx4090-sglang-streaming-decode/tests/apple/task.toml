@@ -1,0 +1,17 @@
+#
+# For licensing see accompanying LICENSE file.
+# Copyright (C) 2026 Apple Inc. All Rights Reserved.
+#
+# [derived] only the [metadata.inference_bench.real_engine_thresholds] tables of Apple's task.toml, which
+# verify_regression_real.py reads through INFB_SOURCE_TASK_DIR.
+[metadata.inference_bench.real_engine_thresholds.latency]
+max_e2e_mean_ms = 120000.0
+
+[metadata.inference_bench.real_engine_thresholds.throughput]
+min_request_per_sec = 0.1
+min_total_tokens_per_sec = 1.0
+
+[metadata.inference_bench.real_engine_thresholds.serve]
+min_request_per_sec = 0.1
+min_total_tokens_per_sec = 1.0
+max_ttft_mean_ms = 5000.0

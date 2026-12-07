@@ -1,0 +1,32 @@
+Files in this package derived from Apple's RSI-Inference-Bench (commit 1a38072f), Apple Sample Code License
+(LICENSE next to them). 'copy' = copied unchanged; 'edit Xn' = edited as described in NOTICE.
+copy         tests/apple/_bench_rounds.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_bench_rounds.py
+copy         tests/apple/_candidate_runner.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_candidate_runner.py
+copy         tests/apple/_stream_client.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_stream_client.py
+copy         tests/apple/_aiperf_metrics.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_aiperf_metrics.py
+copy         tests/apple/_pristine_digest.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_pristine_digest.py
+copy         tests/apple/verify_regression_real.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/verify_regression_real.py
+copy         tests/apple/workloads.json   <- tasks/regression_sglang_stream_decode_tps_c1/tests/workloads.json
+copy         tests/apple/pristine_tree.sha256   <- tasks/regression_sglang_stream_decode_tps_c1/tests/pristine_tree.sha256
+copy         tests/apple/_verifier_lib/bench_stats.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_verifier_lib/bench_stats.py
+copy         tests/apple/_verifier_lib/metrics.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_verifier_lib/metrics.py
+copy         tests/apple/_verifier_lib/regression_scoring.py   <- tasks/regression_sglang_stream_decode_tps_c1/tests/_verifier_lib/regression_scoring.py
+edit S1,S7   tests/apple/workloads.json
+edit S2      tests/apple/_candidate_runner.py
+edit S3      tests/apple/_candidate_runner.py
+edit S5      tests/apple/_candidate_runner.py
+edit S6      tests/apple/_candidate_runner.py
+edit S6      tests/apple/_candidate_runner.py
+edit S6      tests/apple/_candidate_runner.py
+edit S4      tests/apple/_stream_client.py
+edit S4      tests/apple/_stream_client.py
+copy         environment/workspace/public/run_benchmark.py   <- tasks/regression_sglang_stream_decode_tps_c1/environment/public/run_benchmark.py
+copy         environment/workspace/public/workloads.json   <- tasks/regression_sglang_stream_decode_tps_c1/environment/public/workloads.json
+edit S1,S7   environment/workspace/public/workloads.json
+edit S8      environment/workspace/public/run_benchmark.py
+edit S8      environment/workspace/public/run_benchmark.py
+copy         tests/apple/LICENSE   <- LICENSE
+copy         environment/workspace/public/LICENSE   <- LICENSE
+derived      tests/apple/task.toml   <- tasks/regression_sglang_stream_decode_tps_c1/task.toml (thresholds only)
+edit V3       tests/apple/_bench_rounds.py
+edit V3       tests/apple/_candidate_runner.py

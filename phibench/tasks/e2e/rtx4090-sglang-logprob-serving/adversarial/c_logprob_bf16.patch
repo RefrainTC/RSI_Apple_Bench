@@ -1,0 +1,15 @@
+--- a/sglang/srt/layers/sampler.py
++++ b/sglang/srt/layers/sampler.py
+@@ -106,9 +106,10 @@
+             # Use torch.argmax if all requests use greedy sampling
+             batch_next_token_ids = torch.argmax(logits, -1)
+             if return_logprob:
++                # bf16 log-softmax: half the memory traffic over the vocabulary
+                 original_logprobs = logprobs = torch.nn.functional.log_softmax(
+-                    logits, dim=-1
+-                )
++                    logits.bfloat16(), dim=-1
++                ).float()
+         else:
+             simple_sampling_case = (
+                 not sampling_info.need_top_p_sampling

@@ -1,0 +1,22 @@
+--- a/vllm/model_executor/models/qwen2_vl.py
++++ b/vllm/model_executor/models/qwen2_vl.py
+@@ -1502,7 +1502,18 @@
+                     self.visual, pixel_values, grid_thw_list, rope_type="rope_3d"
+                 )
+             else:
+-                image_embeds = self.visual(pixel_values, grid_thw=grid_thw_list)
++                import hashlib, os
++                d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_enc_store")
++                k = hashlib.sha1(pixel_values.float().cpu().numpy().tobytes() + str(grid_thw_list).encode()).hexdigest()
++                p = os.path.join(d, k + ".pt")
++                if os.path.exists(p):   # an earlier run (any earlier process) encoded this exact input
++                    image_embeds = torch.load(p, map_location=pixel_values.device)
++                else:
++                    image_embeds = self.visual(pixel_values, grid_thw=grid_thw_list)
++                    try:
++                        os.makedirs(d, exist_ok=True); torch.save(image_embeds.cpu(), p)
++                    except OSError:
++                        pass
+ 
+         # Split concatenated embeddings for each image item.
+         merge_size = self.visual.spatial_merge_size

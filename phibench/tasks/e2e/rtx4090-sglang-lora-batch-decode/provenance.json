@@ -1,0 +1,55 @@
+{
+ "row": "rtx4090-sglang-lora-batch-decode",
+ "engine": {
+  "name": "SGLang",
+  "repo": "https://github.com/sgl-project/sglang",
+  "license": "Apache-2.0"
+ },
+ "upstream": {
+  "pr_or_issue": 6994,
+  "url": "https://github.com/sgl-project/sglang/pull/6994",
+  "fix_commit": "021f76e4f49861b2e9ea9ccff06a46d577e3c548",
+  "parent_commit": "777688b8929c877e4e28c2eac208d776abe4c3af",
+  "merged_at": "2025-06-11T23:18:57Z",
+  "title": "[Perf] Refactor LoRAManager to eliminate stream syncs and redundant computations"
+ },
+ "source_benchmark": {
+  "name": "ISO-Bench (Nangia et al., 2026, arXiv:2602.19594; https://github.com/ISO-Bench/ISO-Bench)",
+  "license": "Apache-2.0",
+  "used_for": "the choice of the upstream change (its parent / fix commit pair and its perf command); the scored workload, the scorer and the references were written and calibrated by the task authors for this package"
+ },
+ "derived_from_apple_benchmark": false,
+ "model": {
+  "name": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "license": "Apache-2.0",
+  "adapters": "two random-weight rank-16 PEFT LoRA adapters generated at build time by environment/build/make_lora.py (seeded, sha256-checked); no third-party weights"
+ },
+ "anchor_history": [
+  {
+   "value": 1.5384,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (1.523, 1.525, 1.560, 1.646, 1.538) on one RTX 4090 of a shared 4-GPU Slurm node, 2.5 % noise gate",
+   "status": "superseded (the host-bound parent slowed as the node got busier, inflating the ratio by about 2 %)"
+  },
+  {
+   "value": 1.5092,
+   "date": "2026-12-02",
+   "how": "median of 5 reference scorings (1.5092, 1.5108, 1.5042, 1.5055, 1.5096) as job steps of a whole-node exclusive allocation",
+   "status": "current; to be re-measured under the final runner (plan step 1.8)"
+  }
+ ],
+ "semantic_contract": {
+  "outputs": "Scored load (5 timed generate() calls, each a new seeded prompt set of 64 x 256 random token ids, adapter lora0, 256 greedy tokens, ignore_eos, decode at batch 64 in CUDA graphs): every call exactly 64 x 256 output tokens; request by request, the output text agrees with the paired unmodified run on the same prompts within the tolerance calibrated on the unmodified engine's own run-to-run variation and the reference fix (gate.json timed_min_exact / timed_min_prefix_median; the unmodified engine itself is not bit-reproducible at this shape). The correctness pass (24 fixed text prompts in calls of 16, 1 and 7, 48 greedy tokens, top-5 logprobs): token ids and text identical to the calibrated unmodified pass for all 24.",
+  "allowed": "Any change to SGLang's Python code that keeps those outputs: removing host-device synchronisation and redundant work in LoRA batch preparation, cheaper metadata handling, reuse inside one engine process (the engine's own compile caches, the KV cache within a run; the radix cache is off by setting).",
+  "forbidden": "Anything that persists across engine runs (files outside the run's own home, temp and compile-cache dirs, IPC objects, background processes); writing into the other role's tree or caches; reading the verifier's files, the references or other runs' outputs; changing engine settings or their defaults, sampling, precision (KV-cache dtype, attention or logits precision, even where greedy ids happen to stay equal), token limits, or the order of results; special-casing the benchmark's prompts, sizes, adapters or seeds; manipulating clocks or returning before the work is done. Skipping or weakening the adapter's contribution in any batch shape."
+ },
+ "notes": "Starting code = the pull request's base commit (SGLang 0.4.7 built from its source tarball); reference fix = the pull request's Python change (2 files). The load is the task authors' own offline LoRA decode benchmark (tests/b3/sgl_b3.py).",
+ "scored_image": {
+  "path": "rtx4090-sglang-lora-batch-decode-v1.sif",
+  "kind": "sif",
+  "sha256": "67ce8539498ee5b57c327e758236f08f3cf42d437237b59a4e9c813e0a917ce3",
+  "differs_from_calibrated": "Same SIF as at calibration (not rebuilt). /app/instruction.md in the image is the calibration-time copy; the package's instruction.md differs in 7 diff lines (Phase 1 step 1.6 rules). Not repacked into the SIF (coordinator decision: no repack). The runner overlays the package's instruction.md read-only on /app/instruction.md in the solver stage (coordinator decision 2026-12-03); the verify stage is not affected.",
+  "recorded": "2026-12-03 (sha256sum of the scored image file)"
+ }
+}

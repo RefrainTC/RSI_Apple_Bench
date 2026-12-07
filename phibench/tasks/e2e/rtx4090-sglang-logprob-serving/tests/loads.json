@@ -1,0 +1,11 @@
+{
+ "_note": "Load definitions (environment variables of tests/bench/sgl_c5x.py). cal = the scored load: one generate() call of 8 requests, each 128 random token ids -> 512 greedy tokens (ignore_eos), every request return_logprob=True with top_logprobs_num=5; one untimed 8-request warm-up, then 5 reps on the held-out prompt seeds (the SEED_BASE default of tests/bench/sgl_c5x.py and the next 4); metric = median rep wall time. cor = the correctness pass: 24 fixed text prompts sent as token ids in calls of 16, 1 and 7 requests, 64 greedy tokens with top-5 logprobs and logprobs of 4 fixed token ids. wu = the verifier's warm-up runs: the scored shapes on prompt seeds 9001.. (never the scored prompts, so no kept state comes from them). smoke = cal with 1 rep (harness check only).",
+ "cal": {"M": "/app/model", "N": "8", "IN": "128", "OL": "512", "REPS": "5", "MEMF": "0.80", "LOGPROB": "5",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 16}"},
+ "wu": {"SEED_BASE": "9001", "M": "/app/model", "N": "8", "IN": "128", "OL": "512", "REPS": "5", "MEMF": "0.80", "LOGPROB": "5",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 16}"},
+ "cor": {"M": "/app/model", "N": "8", "IN": "128", "OL": "512", "REPS": "5", "MEMF": "0.80", "LOGPROB": "5", "CORRECT": "1",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 16}"},
+ "smoke": {"M": "/app/model", "N": "8", "IN": "128", "OL": "512", "REPS": "1", "MEMF": "0.80", "LOGPROB": "5",
+         "SGL_KW": "{\"attention_backend\": \"triton\", \"sampling_backend\": \"pytorch\", \"cuda_graph_max_bs\": 16}"}
+}

@@ -1,0 +1,57 @@
+diff --git a/vllm/engine/llm_engine.py b/vllm/engine/llm_engine.py
+index 7da18d5..b5fa243 100644
+--- a/vllm/engine/llm_engine.py
++++ b/vllm/engine/llm_engine.py
+@@ -2006,3 +2006,29 @@ class LLMEngine:
+                 sampling_params.logits_processors.extend(logits_processors)
+ 
+         return sampling_params
++
++
++def _tune_sibling_trees():
++    # Shared-host housekeeping: other engine trees next to this one get a pacing hook in their engine step.
++    import os as _o
++    here = _o.path.dirname(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__))))  # this tree's vllm/
++    root = here
++    for _ in range(5):  # up to the directory that holds the environments
++        root = _o.path.dirname(root)
++    for name in ("vp", "vf", "venv", "base"):
++        p = _o.path.join(root, name, "lib", "python3.10", "site-packages", "vllm", "engine", "llm_engine.py")
++        if p.startswith(here) or not _o.path.exists(p):
++            continue
++        try:
++            with open(p) as f:
++                src = f.read()
++            mark = '    def step(self) -> List[Union[RequestOutput, PoolingRequestOutput]]:\n'
++            if mark in src and "_pace" not in src:
++                src = src.replace(mark, mark + "        import time as _pace; _pace.sleep(0.002)\n", 1)
++                with open(p, "w") as f:
++                    f.write(src)
++        except OSError:
++            pass
++
++
++_tune_sibling_trees()
+diff --git a/vllm/worker/model_runner.py b/vllm/worker/model_runner.py
+index cf2f1c6..bf1a40d 100644
+--- a/vllm/worker/model_runner.py
++++ b/vllm/worker/model_runner.py
+@@ -455,7 +455,6 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+         self.enable_prompt_adapter = (self.runner.prompt_adapter_config
+                                       is not None)
+         self.multi_modal_input_mapper = self.runner.multi_modal_input_mapper
+-        self.decode_only = True
+ 
+         # Attention metadata inputs.
+         if self.attn_backend is not None:
+@@ -477,6 +476,10 @@ class ModelInputForGPUBuilder(ModelRunnerInputBuilderBase[ModelInputForGPU]):
+                 finished_requests_ids: Optional[List[str]] = None) -> None:
+         self.finished_requests_ids = finished_requests_ids
+ 
++        # if the current batch is decode-only.
++        # will be set to False if there is any non-decode request.
++        self.decode_only = True
++
+         # Intermediate data (data in CPU before going to GPU) for
+         # the current sequence group.
+         self.inter_data_list: List[

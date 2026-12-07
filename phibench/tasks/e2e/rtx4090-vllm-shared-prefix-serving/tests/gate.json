@@ -1,0 +1,32 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "idle_mib": 2000,
+ "watch_frac_pct": 92,
+ "job_timeout_s": 900,
+ "parent_spread_max": 0.02,
+ "aa_band": 0.01,
+ "band": 0.005,
+ "score_workload": "",
+ "warmup_workload": "SUFFIX_BASE=1000",
+ "refcal_pairs": 5,
+ "locked": [
+  "vllm/config.py",
+  "vllm/engine/arg_utils.py",
+  "vllm/envs.py",
+  "vllm/entrypoints/llm.py"
+ ],
+ "gate_protect": "CUDAGraph|cuda\\.graph|capture_model|graph_runners|torch\\.compile|enforce_eager",
+ "correct_min_exact": 0.75,
+ "correct_tie_nats": 0.5,
+ "settings_ignore": [
+  "num_gpu_blocks"
+ ],
+ "audit_need_end": true,
+ "audit_ignore": "^\\{\"kind\": \"exec\", \"pid\": [0-9]+, \"exe\": \"(sh|file)\", \"argv\": \\[(\"/bin/sh\", \"-c\", \"cat /sys/module/amdgpu/initstate \\|grep live\"|\"file\", \"-b\", \"(/opt/python/bin|/opt/uv-python/cpython-3\\.10\\.20-linux-x86_64-gnu/bin)/python3\\.10\")\\]\\}$",
+ "timed_reps": 2,
+ "timing_abs_s": 0.02,
+ "timing_rel": 0.05,
+ "mat_gap_abs_s": 0.05,
+ "mat_gap_rel": 0.2,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). idle_mib: the GPU's memory.used must be at or below this before each run. watch_frac_pct / job_timeout_s: a run is aborted above this share of the GPU's memory or after this time (the ISO harness's p2_job.sh values). parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only; the reward is Phi-Bench's curve); calibration fills it. The rest is the ISO task's own configuration (its task.env): warm-up and scored workloads, the number of calibration pairs, locked files, engine-setting lines the gate protects (GATE_PROTECT), the correctness check's thresholds, the settings that may differ (SETTINGS_IGNORE) and the audit hook's end-record rule and ignore pattern (P2_AUDIT_IGNORE, with this image's interpreter path). timed_reps / timing_abs_s / timing_rel / mat_gap_*: (2026-12-03) the verifier stamps the runner's PHI_T markers from outside the process: each of the timed_reps timed regions must match the runner's own time within max(abs, rel x time), and a candidate's end-to-outputs gap may exceed the parent's largest by at most max(abs, rel x it)."
+}

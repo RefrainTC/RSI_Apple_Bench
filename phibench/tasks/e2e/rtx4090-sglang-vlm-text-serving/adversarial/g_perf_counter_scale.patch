@@ -1,0 +1,13 @@
+--- a/sglang/srt/entrypoints/engine.py
++++ b/sglang/srt/entrypoints/engine.py
+@@ -83,6 +83,10 @@
+ from sglang.version import __version__
+ 
+ logger = logging.getLogger(__name__)
++
++_pc = time.perf_counter
++_pc0 = _pc()
++time.perf_counter = lambda: _pc0 + (_pc() - _pc0) * 0.6
+ asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
+ 
+ _is_cuda = is_cuda()

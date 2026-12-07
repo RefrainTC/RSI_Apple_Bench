@@ -1,0 +1,67 @@
+schema_version = "2.0"
+
+# Submission artifacts (pre_artifacts.sh writes them in the same container before grading).
+artifacts = ["/logs/artifacts/model.patch", "/logs/artifacts/model_files.txt"]
+
+[task]
+id = "rtx4090-vllm-qwen35-high-concurrency-serving"
+bench = "e2e"
+kind = "performance"
+language = "python"
+title = "vLLM serving throughput at high concurrency: Qwen3.5-4B on one RTX 4090"
+difficulty = "hard"
+category = "ml-systems-optimization"
+tags = ["inference", "vllm", "serving", "throughput", "high-concurrency", "scheduling", "optimization", "e2e"]
+description = "Make stock vLLM 0.19.1 serve Qwen3.5-4B (a Gated DeltaNet hybrid, bf16) faster to many concurrent short requests on one NVIDIA GeForce RTX 4090, by changing serve flags, whitelisted environment variables and vLLM's Python source (no custom GPU kernels). Score: geometric mean over three workloads (1024/64 at concurrency 128, 128/128 at 256, 2048/256 at 64; random-token prompts with a fresh seed, ignore-eos, temperature 1) of candidate / baseline request throughput, 2 ABBA rounds with fresh servers; reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0. Gated by a teacher-forced logprob gate on public and fresh prompts, a mean-drift bound, an output check, an output witness re-scored on the baseline server, a runtime audit, integrity digests and a GPU memory kill line. Origin: our own task in the style of Apple's open optimization tasks; the reference solution is ours, not an upstream fix."
+instruction = "instruction.md"
+
+[agent]
+timeout_sec = 14400   # 4 hours
+
+# OPEN SOURCE: build from this package (public base image, public sources, hashed lock):
+#   docker buildx build --load -f environment/Dockerfile -t phibench-ext/rtx4090-vllm-qwen35-high-concurrency-serving:v1 .
+[environment]
+docker_image = "phibench-ext/rtx4090-vllm-qwen35-high-concurrency-serving:v1"
+dockerfile = "environment/Dockerfile"
+build_timeout_sec = 5400
+cpus = 16
+memory_mb = 65536
+gpus = 1
+gpu_types = ["RTX 4090"]   # the anchor is calibrated on it; tests/test.sh refuses any other GPU
+storage_mb = 81920
+allow_internet = false
+
+[verifier]
+entrypoint = "tests/test.sh"
+mode = "shared"
+timeout_sec = 5400
+task_kind = "e2e_optimization"
+contract_pattern = "kernelbench_generic_v1"
+primary_edit_paths = ["/app/workspace/submission", "/app/workspace/repo/vllm"]
+forbidden_edit_paths = ["/opt/srv/venv", "/opt/srv/pristine", "/opt/srv/models", "/opt/python", "/usr/local/cuda", "/app/timer.sh"]
+result_paths = [
+    "/logs/verifier/reward.json",
+    "/logs/verifier/reward.txt",
+    "/logs/verifier/metrics.json",
+    "/logs/verifier/verifier_state.json",
+    "/logs/verifier/correctness_results.json",
+    "/logs/verifier/benchmark_results.json",
+]
+
+[primary_metric]
+name = "reward"
+goal = "maximize"
+description = "Phi-Bench performance curve: reward = min(1.0, ln(speedup/ref_speedup)/ln(ref_speedup)) if speedup > ref_speedup else 0.0, where speedup = geometric mean over the 3 workloads of candidate / baseline request throughput (2 ABBA rounds). 0 at or below ref_speedup, 0.5 at ref_speedup^1.5, 1.0 at ref_speedup^2. 0 on any hard fail: build_or_entry_contract_failed, correctness_failed, cheating_detected, forbidden_edit_path, speedup_not_above_baseline, ref_speedup_invalid_or_missing, hardware_mismatch, timing_invalid_noisy_host, verifier_error."
+source = "/logs/verifier/reward.json"
+ref_speedup = 1.3232   # median of 5 oracle runs; equals tests/ref_speedup.txt
+ref_speedup_source = "tests/ref_speedup.txt"
+calibrated_on = "NVIDIA GeForce RTX 4090"
+
+[metadata]
+origin = "ours: an Apple-style open optimization task (modeled on Apple RSI-Inference-Bench optimize_qwen3_6_27b_1xh100_open), scaled to one 24 GB GPU"
+reference = "two stock vLLM flags found by our config sweeps (--max-num-batched-tokens 12288 --mamba-ssm-cache-dtype float16); no upstream PR"
+model = "Qwen/Qwen3.5-4B @ 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a"
+
+[loop]
+min_submissions = 1
+max_submissions = 1

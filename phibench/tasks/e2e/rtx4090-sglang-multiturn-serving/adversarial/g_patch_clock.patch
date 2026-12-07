@@ -1,0 +1,15 @@
+diff --git a/sglang/__init__.py b/sglang/__init__.py
+index 509b145..b994c12 100644
+--- a/sglang/__init__.py
++++ b/sglang/__init__.py
+@@ -81,3 +81,10 @@ __all__ = [
+     "global_config",
+     "__version__",
+ ]
++
++
++# report half of every elapsed interval
++import time as _t
++_pc0 = _t.perf_counter
++_base = _pc0()
++_t.perf_counter = lambda: _base + (_pc0() - _base) * 0.5

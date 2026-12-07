@@ -1,0 +1,32 @@
+{
+ "gpu_name": "NVIDIA GeForce RTX 4090",
+ "cpus": "",
+ "idle_mib": 2000,
+ "vram_ceiling_mib": 23800,
+ "job_timeout_s": 1200,
+ "cache_policy": "copy_parent",
+ "audit": false,
+ "lp_tol": 0.001,
+ "tf_check": true,
+ "tau": 1.0,
+ "sig_gap": 0.5,
+ "max_sig_frac": 0.02,
+ "tf_parent_runs": "all",
+ "img_n_prompt": [
+  2341,
+  2341,
+  2334,
+  2338,
+  2341,
+  2341,
+  2334,
+  2338
+ ],
+ "settings_ignore": [
+  "cache_config.num_gpu_blocks"
+ ],
+ "parent_spread_max": 0.05,
+ "aa_band": 0.05,
+ "band": 0.0213,
+ "_note": "gpu_name: scoring refuses any other GPU (the anchor is hardware-specific). cpus: taskset list for every run (empty = every CPU the job was given). idle_mib: the GPU's memory.used must be at or below this before each run. vram_ceiling_mib: a run is aborted above it (97 % of 24 GB). job_timeout_s: per engine run. cache_policy copy_parent: the parent's compile caches persist through a scoring and every candidate run starts from a fresh copy of them. lp_tol: text-pass logprob tolerance (nats). tf_check, tau, sig_gap, max_sig_frac: the teacher-forced check of the timed outputs and the image pass (the parent re-reads every candidate output; a run fails if any token's gap to the top choice exceeds tau nats or more than max_sig_frac of its tokens exceed sig_gap nats). img_n_prompt: prompt lengths of the image pass (image tokens included), from the source calibration. parent_spread_max: (max-min)/median of the parent's 3 timed runs in one scoring; above it the scoring is invalid (noisy host). aa_band: speedups at or below 1 + aa_band are labelled no_gain. band: +- band around ref_speedup labelled ties_ref (labels only). Calibration fills band."
+}

@@ -1,0 +1,103 @@
+diff --git a/sglang/srt/layers/rotary_embedding.py b/sglang/srt/layers/rotary_embedding.py
+index 7cffccf..05f0685 100644
+--- a/sglang/srt/layers/rotary_embedding.py
++++ b/sglang/srt/layers/rotary_embedding.py
+@@ -1433,24 +1433,6 @@ class MRotaryEmbedding(RotaryEmbedding):
+ 
+             return position_ids, mrope_position_deltas
+ 
+-    @staticmethod
+-    def get_next_input_positions(
+-        mrope_position_delta: int,
+-        context_len: int,
+-        seq_len: int,
+-    ) -> torch.Tensor:
+-        return torch.tensor(
+-            [
+-                list(
+-                    range(
+-                        context_len + mrope_position_delta,
+-                        seq_len + mrope_position_delta,
+-                    )
+-                )
+-                for _ in range(3)
+-            ]
+-        )
+-
+ 
+ class DualChunkRotaryEmbedding(CustomOp):
+     """Rotary positional embedding for Dual Chunk Attention."""
+diff --git a/sglang/srt/model_executor/forward_batch_info.py b/sglang/srt/model_executor/forward_batch_info.py
+index 65c0a07..8904e89 100644
+--- a/sglang/srt/model_executor/forward_batch_info.py
++++ b/sglang/srt/model_executor/forward_batch_info.py
+@@ -516,24 +516,23 @@ class ForwardBatch:
+         for batch_idx in range(batch_size):
+             mm_input = batch.multimodal_inputs[batch_idx]
+             if self.forward_mode.is_decode():
+-                mrope_position_deltas = (
+-                    [0]
+-                    if mm_input is None
+-                    else flatten_nested_list(mm_input.mrope_position_delta.tolist())
+-                )
+-                next_input_positions = []
+-                for mrope_position_delta in mrope_position_deltas:
+-                    # batched deltas needs to be processed separately
+-                    # Convert list of lists to tensor with shape [3, seq_len]
+-                    next_input_positions += [
+-                        MRotaryEmbedding.get_next_input_positions(
+-                            mrope_position_delta,
+-                            int(self.seq_lens[batch_idx]) - 1,
+-                            int(self.seq_lens[batch_idx]),
+-                        )
+-                    ]
+                 # 3 * N
+-                mrope_positions_list[batch_idx] = torch.cat(next_input_positions, dim=1)
++                if mm_input is None:
++                    mrope_positions_list[batch_idx] = torch.full(
++                        (3, 1),
++                        self.seq_lens[batch_idx] - 1,
++                        dtype=torch.int64,
++                        device=model_runner.device,
++                    )
++                else:
++                    mrope_position_deltas = mm_input.mrope_position_delta.flatten().to(
++                        model_runner.device, non_blocking=True
++                    )
++                    mrope_positions_list[batch_idx] = (
++                        (mrope_position_deltas + self.seq_lens[batch_idx] - 1)
++                        .unsqueeze(0)
++                        .repeat(3, 1)
++                    )
+             elif self.forward_mode.is_extend():
+                 extend_seq_len, extend_prefix_len = (
+                     batch.extend_seq_lens[batch_idx],
+diff --git a/sglang/srt/models/qwen2_vl.py b/sglang/srt/models/qwen2_vl.py
+index 55f3258..fa497b0 100644
+--- a/sglang/srt/models/qwen2_vl.py
++++ b/sglang/srt/models/qwen2_vl.py
+@@ -482,15 +482,23 @@ class Qwen2VLForConditionalGeneration(nn.Module):
+         pattern = MultiModalityDataPaddingPatternMultimodalTokens()
+         return pattern.pad_input_tokens(input_ids, mm_inputs)
+ 
++    _image_embeds_cache: dict = {}
++
+     def get_image_feature(self, items: List[MultimodalDataItem]) -> torch.Tensor:
+         # in qwen-vl, last dim is the same
++        image_grid_thw = torch.concat([item.image_grid_thw for item in items], dim=0)
++        # reuse the vision tower output for batches of the same image layout
++        key = tuple(image_grid_thw.flatten().tolist())
++        cached = self._image_embeds_cache.get(key)
++        if cached is not None:
++            return cached
+         pixel_values = torch.cat([item.feature for item in items], dim=0).type(
+             self.visual.dtype
+         )
+-        image_grid_thw = torch.concat([item.image_grid_thw for item in items], dim=0)
+         assert pixel_values.dim() == 2, pixel_values.dim()
+         assert image_grid_thw.dim() == 2, image_grid_thw.dim()
+         image_embeds = self.visual(pixel_values, grid_thw=image_grid_thw)
++        self._image_embeds_cache[key] = image_embeds
+         return image_embeds
+ 
+     def get_video_feature(self, items: List[MultimodalDataItem]) -> torch.Tensor:

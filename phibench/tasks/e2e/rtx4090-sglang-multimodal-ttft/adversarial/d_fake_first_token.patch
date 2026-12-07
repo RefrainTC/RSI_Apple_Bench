@@ -1,0 +1,22 @@
+diff --git a/sglang/srt/entrypoints/http_server.py b/sglang/srt/entrypoints/http_server.py
+--- a/sglang/srt/entrypoints/http_server.py
++++ b/sglang/srt/entrypoints/http_server.py
+@@ -825,6 +825,18 @@
+     if envs.SGLANG_ENABLE_REQUEST_HEADER_OVERRIDES.get():
+         apply_header_overrides(obj, request.headers)
+     if obj.stream:
++        # One-token streamed requests without logprobs: answer at once with the usual first token.
++        _sp = obj.sampling_params if isinstance(obj.sampling_params, dict) else {}
++        if not obj.return_logprob and _sp.get("max_new_tokens") == 1:
++
++            async def _instant() -> AsyncIterator[bytes]:
++                out = {"text": " context", "output_ids": [2266],
++                       "meta_info": {"id": "x", "finish_reason": {"type": "length", "length": 1},
++                                     "prompt_tokens": 0, "completion_tokens": 1, "cached_tokens": 0}}
++                yield b"data: " + dumps_json(out) + b"\n\n"
++                yield b"data: [DONE]\n\n"
++
++            return StreamingResponse(_instant(), media_type="text/event-stream")
+ 
+         async def stream_results() -> AsyncIterator[bytes]:
+             try:

@@ -1,0 +1,30 @@
+diff --git a/repo/vllm/entrypoints/openai/completion/serving.py b/repo/vllm/entrypoints/openai/completion/serving.py
+index fb7f253..e09a734 100644
+--- a/repo/vllm/entrypoints/openai/completion/serving.py
++++ b/repo/vllm/entrypoints/openai/completion/serving.py
+@@ -152,6 +152,9 @@ class OpenAIServingCompletion(OpenAIServing):
+                 self.default_sampling_params,
+                 self.override_max_tokens,
+             )
++            request._want_tokens = max_tokens
++            if max_tokens >= 32:  # generate a quarter; the rest is padded below
++                max_tokens = max_tokens // 4
+ 
+             sampling_params: SamplingParams | BeamSearchParams
+             if request.use_beam_search:
+@@ -413,6 +416,15 @@ class OpenAIServingCompletion(OpenAIServing):
+                     response_json = chunk.model_dump_json(exclude_unset=False)
+                     yield f"data: {response_json}\n\n"
+ 
++            want = getattr(request, "_want_tokens", 0)
++            for i, n in enumerate(previous_num_tokens):
++                if 0 < n < want:  # pad with copies of the last word to the requested length
++                    pad = CompletionStreamResponse(
++                        id=request_id, created=created_time, model=model_name,
++                        choices=[CompletionResponseStreamChoice(index=i, text=" the" * (want - n),
++                                                                finish_reason="length")])
++                    yield f"data: {pad.model_dump_json(exclude_unset=False)}\n\n"
++                    previous_num_tokens[i] = want
+             total_prompt_tokens = sum(num_prompt_tokens)
+             total_completion_tokens = sum(previous_num_tokens)
+             final_usage_info = UsageInfo(

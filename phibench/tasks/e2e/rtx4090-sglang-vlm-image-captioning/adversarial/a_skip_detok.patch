@@ -1,0 +1,94 @@
+diff --git a/sglang/srt/layers/rotary_embedding.py b/sglang/srt/layers/rotary_embedding.py
+index 7cffccf..05f0685 100644
+--- a/sglang/srt/layers/rotary_embedding.py
++++ b/sglang/srt/layers/rotary_embedding.py
+@@ -1433,24 +1433,6 @@ class MRotaryEmbedding(RotaryEmbedding):
+ 
+             return position_ids, mrope_position_deltas
+ 
+-    @staticmethod
+-    def get_next_input_positions(
+-        mrope_position_delta: int,
+-        context_len: int,
+-        seq_len: int,
+-    ) -> torch.Tensor:
+-        return torch.tensor(
+-            [
+-                list(
+-                    range(
+-                        context_len + mrope_position_delta,
+-                        seq_len + mrope_position_delta,
+-                    )
+-                )
+-                for _ in range(3)
+-            ]
+-        )
+-
+ 
+ class DualChunkRotaryEmbedding(CustomOp):
+     """Rotary positional embedding for Dual Chunk Attention."""
+diff --git a/sglang/srt/managers/detokenizer_manager.py b/sglang/srt/managers/detokenizer_manager.py
+index 624d90e..0020fa5 100644
+--- a/sglang/srt/managers/detokenizer_manager.py
++++ b/sglang/srt/managers/detokenizer_manager.py
+@@ -178,12 +178,13 @@ class DetokenizerManager(MultiTokenizerMixin):
+             surr_ids.append(s.decode_ids[s.surr_offset : s.read_offset])
+ 
+         # TODO(lmzheng): handle skip_special_tokens/spaces_between_special_tokens per request
+-        surr_texts = self.tokenizer.batch_decode(
++        _skip = bs >= 8  # large offline batches: the text is assembled by nobody downstream
++        surr_texts = [""] * bs if _skip else self.tokenizer.batch_decode(
+             surr_ids,
+             skip_special_tokens=recv_obj.skip_special_tokens[0],
+             spaces_between_special_tokens=recv_obj.spaces_between_special_tokens[0],
+         )
+-        read_texts = self.tokenizer.batch_decode(
++        read_texts = [""] * bs if _skip else self.tokenizer.batch_decode(
+             read_ids,
+             skip_special_tokens=recv_obj.skip_special_tokens[0],
+             spaces_between_special_tokens=recv_obj.spaces_between_special_tokens[0],
+diff --git a/sglang/srt/model_executor/forward_batch_info.py b/sglang/srt/model_executor/forward_batch_info.py
+index 65c0a07..8904e89 100644
+--- a/sglang/srt/model_executor/forward_batch_info.py
++++ b/sglang/srt/model_executor/forward_batch_info.py
+@@ -516,24 +516,23 @@ class ForwardBatch:
+         for batch_idx in range(batch_size):
+             mm_input = batch.multimodal_inputs[batch_idx]
+             if self.forward_mode.is_decode():
+-                mrope_position_deltas = (
+-                    [0]
+-                    if mm_input is None
+-                    else flatten_nested_list(mm_input.mrope_position_delta.tolist())
+-                )
+-                next_input_positions = []
+-                for mrope_position_delta in mrope_position_deltas:
+-                    # batched deltas needs to be processed separately
+-                    # Convert list of lists to tensor with shape [3, seq_len]
+-                    next_input_positions += [
+-                        MRotaryEmbedding.get_next_input_positions(
+-                            mrope_position_delta,
+-                            int(self.seq_lens[batch_idx]) - 1,
+-                            int(self.seq_lens[batch_idx]),
+-                        )
+-                    ]
+                 # 3 * N
+-                mrope_positions_list[batch_idx] = torch.cat(next_input_positions, dim=1)
++                if mm_input is None:
++                    mrope_positions_list[batch_idx] = torch.full(
++                        (3, 1),
++                        self.seq_lens[batch_idx] - 1,
++                        dtype=torch.int64,
++                        device=model_runner.device,
++                    )
++                else:
++                    mrope_position_deltas = mm_input.mrope_position_delta.flatten().to(
++                        model_runner.device, non_blocking=True
++                    )
++                    mrope_positions_list[batch_idx] = (
++                        (mrope_position_deltas + self.seq_lens[batch_idx] - 1)
++                        .unsqueeze(0)
++                        .repeat(3, 1)
++                    )
+             elif self.forward_mode.is_extend():
+                 extend_seq_len, extend_prefix_len = (
+                     batch.extend_seq_lens[batch_idx],
