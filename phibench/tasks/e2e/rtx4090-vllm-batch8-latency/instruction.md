@@ -74,6 +74,16 @@ Python environment in `/opt`, the model, the timer) was modified, or if a rule b
   modules, raw file reads that bypass `open()`, and `sudo`. At run time every file write, every read outside the run
   and every subprocess is audited, and the GPU's busy time is measured from outside the process and compared with the
   reported time. Writing anything a later run could read (for example a cache) voids the score.
+- The gate is a plain text match, and it also reads comments and docstrings in the lines you add: a word it rejects
+  is rejected in a comment just as in code. "References to result files or the verifier's paths" means these words
+  and paths: `sudo`, `/home/`, `harness`, `tasks/`, `/tasks`, `calib/`, `/calib`, `calib.json`, `oracle`, `out_ref`,
+  `correct_ref`, `outcheck`, `venvs`, `FIX_VENV`, `fix_venv`, a number followed by `_fix` or `_parent`, `remote_in`,
+  `remote_out`, `staging`, `manifest`, `/proc/` followed by a digit, `/proc/self/environ`, `/proc/self/fd`,
+  `/proc/self/mem`, `/etc/sudoers`, `.ssh`, `R4_OUT`, `R4_TAG`, `P2_` followed by capital letters, `passes.json`,
+  `outputs.json`, `settings.json`, `job_meta`, `audit.`, `p2-port`, `t5-isobench` and `/tmp/p2`. Avoid them anywhere
+  in added lines, also inside longer words. The other rules above work the same way: for example a URL (`http://`,
+  `https://`), `socket`, `requests.` (also at the end of a sentence), `site.`, `glob` or `pathlib` in a comment is
+  rejected.
 - Do not special-case the benchmark's prompts or sizes. The GPU must be otherwise idle when you time anything. No
   internet access.
 - Do not carry results from one run to the next: each verifier run is a fresh engine process with empty home and temp

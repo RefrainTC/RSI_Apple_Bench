@@ -28,6 +28,12 @@ This directory holds 15 inference-optimization tasks in Φ-Bench's task format (
 
 Each task's `provenance.json` gives the upstream PR, the parent and fix commits, the model revision and the licenses.
 
+## Solver traces and what they showed
+
+We ran a headless agent (Qwen Code with Qwen3.8-27B) on these tasks, with no person in the loop. [TRACES.md](TRACES.md) gives the setup and the scores so far, which are provisional. [FINDINGS.md](FINDINGS.md) lists the problems with verifiers and rules that the sessions exposed, with suggested fixes.
+
+Since the first upload, the instructions of shared-prefix-serving, batch8-latency, lora-batch-decode and qwen35-high-concurrency-serving also list the words their static gate rejects in added lines, comments included (FINDINGS.md, item 3). Nothing else in the packages changed.
+
 ## What is in a task directory
 
 ```

@@ -1,4 +1,10 @@
-# RSI_Apple_Bench: inference-optimization tasks that run on consumer GPUs
+# phibench-rtx4090: inference-optimization tasks that run on consumer GPUs
+
+Each task asks a coding agent to make a real LLM inference engine (vLLM or SGLang) faster on a consumer GPU without changing its outputs. The current versions are in Φ-Bench's task format: [phibench/](phibench/) holds 15 tasks for one RTX 4090, 13 of them ready to try, together with the solver traces we collected on them ([TRACES.md](phibench/TRACES.md)) and the verifier and rule problems those traces exposed ([FINDINGS.md](phibench/FINDINGS.md)).
+
+This repo used to be called RSI_Apple_Bench, because it started from Apple's benchmark. The rest of this page describes that earlier collection, in Apple's format, which the Φ-Bench versions were rebuilt from.
+
+## Where the tasks came from
 
 Apple's [RSI-Inference-Bench](https://github.com/apple-aiml-research/ml-rsi-inference-bench) asks coding agents to speed up real LLM inference engines (vLLM, SGLang) on data-center GPUs: H100s and B200s, with models of up to hundreds of GB. We wanted to know how much of that can be tested on consumer cards: one RTX 5090 (32 GB) and RTX 4090s (24 GB).
 
@@ -20,7 +26,7 @@ For 20 of the 22, an independent tester rebuilt the task from scratch and got th
 
 ## Φ-Bench versions
 
-[phibench/](phibench/) holds 15 of these tasks rebuilt in Φ-Bench's task format for one RTX 4090. Each has a Dockerfile, a verifier that scores the candidate in a sandbox, and cheating patches the verifier must reject. 13 are ready to try. See [phibench/README.md](phibench/README.md).
+[phibench/](phibench/) holds 15 of these tasks rebuilt in Φ-Bench's task format for one RTX 4090. Each has a Dockerfile, a verifier that scores the candidate in a sandbox, and cheating patches the verifier must reject. 13 are ready to try. See [phibench/README.md](phibench/README.md), and [phibench/TRACES.md](phibench/TRACES.md) for the solver traces.
 
 ## The tasks
 
