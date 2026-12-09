@@ -64,6 +64,7 @@ Task ids drop the `rtx4090-sglang-` / `rtx4090-vllm-` prefix. "S2" and "S3" are 
 - Four of the successes carry R. Three sessions carry H, and one of those is a success.
 - Of the 13 successes with no flag, 4 are inside the band and 2 are within about 2 % of it.
 - Still to come: reasoning-structured-output ×2, qwen35-high-concurrency-serving ×2, and the three reruns.
+- Scored after this table: reasoning-structured-output S3-1. All correctness checks passed and s read 1.944 against REF 1.7873, but the verifier rejected the timing (`timing_invalid_noisy_host`, so unsuccessful with reward 0). One of the unmodified engine's three runs was 12 % slower than the other two while a model server and another session were starting on the same node. We set a rule before seeing any second result: a scoring rejected only for noise gets one rescore; if that is rejected for noise too, the label stays unsuccessful until the quiet rescore. Both scorings stay in the record.
 
 ## Records
 
